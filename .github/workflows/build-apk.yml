@@ -5,7 +5,6 @@ on:
 
 permissions:
   contents: write
-  models: read
 
 # Paksa semua actions guna Node.js 24 untuk hilangkan amaran deprecation
 env:
@@ -23,10 +22,10 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: 2. Kira Versi & Jana Release Notes Mesra Pengguna (GitHub AI)
+      - name: 2. Kira Versi & Jana Release Notes Mesra Pengguna (Gemini 3.5 Flash Lite)
         id: versioning
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           TOTAL_COMMITS=$(git rev-list --count HEAD)
 
@@ -39,8 +38,8 @@ jobs:
             APP_VERSION="1.0.${TOTAL_COMMITS}"
           fi
 
-          echo "APP_VERSION=$APP_VERSION" >> $GITHUB_ENV
-          echo "VERSION_CODE=$TOTAL_COMMITS" >> $GITHUB_ENV
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$TOTAL_COMMITS" >> "$GITHUB_ENV"
           export APP_VERSION
           export VERSION_CODE
 
@@ -50,7 +49,7 @@ jobs:
           import json, os, subprocess, urllib.request
 
           app_ver = os.environ["APP_VERSION"]
-          token = os.environ["GITHUB_TOKEN"]
+          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
 
           try:
               last_tag = subprocess.check_output(
@@ -69,37 +68,40 @@ jobs:
               raw_logs = "- Penambahbaikan prestasi dan kestabilan aplikasi."
 
           ai_summary = ""
-          try:
-              url = "https://models.github.ai/inference/chat/completions"
-              prompt = (
-                  "Tukarkan log commit teknikal berikut kepada nota kemas kini aplikasi (release notes) "
-                  "dalam Bahasa Melayu yang ringkas, mesra pengguna biasa, dan mudah difahami.\n"
-                  "Syarat:\n"
-                  "- Guna bullet point (- ).\n"
-                  "- Buang istilah teknikal pengaturcaraan, nama fail, atau hash commit.\n"
-                  "- Fokus kepada apa yang pengguna dapat atau masalah yang telah dibaiki.\n"
-                  "- Terus beri senarai bullet point tanpa ayat pengenalan atau penutup.\n\n"
-                  f"Log commit:\n{raw_logs}"
-              )
-              payload = json.dumps({
-                  "model": "openai/gpt-4o-mini",
-                  "messages": [{"role": "user", "content": prompt}],
-                  "temperature": 0.4
-              }).encode("utf-8")
+          if api_key:
+              try:
+                  url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
+                  prompt = (
+                      "Tukarkan log commit teknikal berikut kepada nota kemas kini aplikasi (release notes) "
+                      "dalam Bahasa Melayu yang ringkas, mesra pengguna biasa, dan mudah difahami.\n"
+                      "Syarat:\n"
+                      "- Guna bullet point (- ).\n"
+                      "- Buang istilah teknikal pengaturcaraan, nama fail, atau hash commit.\n"
+                      "- Fokus kepada apa yang pengguna dapat atau masalah yang telah dibaiki.\n"
+                      "- Terus beri senarai bullet point tanpa ayat pengenalan atau penutup.\n\n"
+                      f"Log commit:\n{raw_logs}"
+                  )
+                  payload = json.dumps({
+                      "contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {
+                          "temperature": 0.4
+                      }
+                  }).encode("utf-8")
 
-              req = urllib.request.Request(
-                  url,
-                  data=payload,
-                  headers={
-                      "Authorization": f"Bearer {token}",
-                      "Content-Type": "application/json"
-                  }
-              )
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  data = json.loads(resp.read().decode("utf-8"))
-                  ai_summary = data["choices"][0]["message"]["content"].strip()
-          except Exception as e:
-              print(f"Amaran GitHub AI gagal ({e}), guna log asal sebagai sandaran.")
+                  req = urllib.request.Request(
+                      url,
+                      data=payload,
+                      headers={"Content-Type": "application/json"}
+                  )
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      data = json.loads(resp.read().decode("utf-8"))
+                      ai_summary = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                  print("Berjaya menjana release notes menggunakan Gemini 3.5 Flash Lite!")
+              except Exception as e:
+                  print(f"Amaran Gemini API gagal ({e}), guna log asal sebagai sandaran.")
+                  ai_summary = raw_logs
+          else:
+              print("Amaran: GEMINI_API_KEY tiada, guna log asal sebagai sandaran.")
               ai_summary = raw_logs
 
           with open("clean_notes.txt", "w", encoding="utf-8") as f:
@@ -163,8 +165,6 @@ jobs:
             exit 1
           fi
 
-      # Langkah 4b (Cache Gradle) dibuang kerana setup-gradle sudah menguruskan cache
-      
       - name: 5. Sediakan Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
@@ -204,7 +204,7 @@ jobs:
             exit 1
           fi
 
-          echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > release.keystore
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           echo "Build-Tools Digunakan: $BUILD_TOOLS"
@@ -240,7 +240,7 @@ jobs:
 
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK_DIR/$FINAL_APK_NAME"
 
-          echo "SIGNED_APK_PATH=$APK_DIR/$FINAL_APK_NAME" >> $GITHUB_ENV
+          echo "SIGNED_APK_PATH=$APK_DIR/$FINAL_APK_NAME" >> "$GITHUB_ENV"
           rm -f release.keystore "$APK_DIR/aligned.apk"
 
       - name: 9. Cipta GitHub Release
