@@ -1,10 +1,11 @@
-# STRUKTUR FAIL PROJEK KLIPSYNC (KEKAL — DILARANG PADAM)
-> **Nota Penting:** Bahagian ini **DILARANG SAMA SEKALI DIPADAM** oleh AI. Hanya dibenarkan untuk **mengemas kini** senarai di bawah sekiranya terdapat fail yang ditambah atau dipadam daripada projek.
+# PANDUAN HANDOFF AI — KlipSync
+
+## 1. STRUKTUR FAIL PROJEK (DILARANG PADAM — KEMASKINI SAHAJA JIKA ADA FAIL DITAMBAH/DIPADAM)
 
 ```text
 .
-├── README.md
 ├── PANDUAN_HANDOFF_AI.md
+├── README.md
 ├── app
 │   ├── build.gradle.kts
 │   ├── proguard-rules.pro
@@ -94,49 +95,45 @@
 ├── gradle.properties
 ├── settings.gradle.kts
 └── version.json
+
+24 directories, 68 files
 ```
 
 ---
 
-# ARAHAN KEPADA AI (KEKAL — DILARANG PADAM)
-> **Nota Penting:** Bahagian ini **DILARANG SAMA SEKALI DIPADAM** oleh AI. Semua peraturan di bawah wajib dipatuhi pada setiap sesi.
+## 2. ARAHAN WAJIB KEPADA AI (DILARANG PADAM)
 
-1. **Jana Kod Penuh Dalam Fail ZIP:**
-   Jana kod penuh (*full code*, bukan potongan) untuk setiap fail yang perlu diperbaiki atau ditambah, dan simpan kesemuanya ke dalam satu fail `.zip` lengkap mengikut susunan laluan fail (*folder path*) sebenar projek di atas.
+> **PERINGATAN KERAS:** Bahagian 1 (Struktur Fail) dan Bahagian 2 (Arahan Wajib) dilarang sama sekali dipadam oleh mana-mana AI. Bahagian 1 hanya boleh dikemas kini sekiranya ada fail baharu ditambah atau fail lama dipadam. Bahagian 3 (Rekod Kerja Siap) juga disimpan kekal. Hanya Bahagian 4 (Fasa Dirancang & Sedang Dilaksanakan) dibenarkan dipadam/dialih ke Bahagian 3 setelah selesai.
 
-2. **Pautan Muat Turun Sahaja (Tanpa Paparan Kod):**
-   Hanya berikan pautan muat turun (*download link*) fail `.zip` tersebut di dalam ruang sembang. **Dilarang** memaparkan atau menampal kod sumber secara langsung di dalam ruang sembang.
-
-3. **Jangan Jana Kod Tanpa Arahan:**
-   Jangan sekali-kali menjana kod atau fail `.zip` secara automatik tanpa arahan jelas daripada pengguna. Bincang, semak, atau tunggu pengesahan pengguna terlebih dahulu sebelum menjana fail.
-
-4. **Sertakan Arahan Termux Git (`pull`, `rebase`, `push`):**
-   Setiap kali selesai menjana fail kemas kini, sertakan arahan Termux yang lengkap (termasuk cara ekstrak fail `.zip` ke folder projek serta arahan `git pull --rebase`, `git add`, `git commit`, dan `git push`) supaya tiada ralat (*conflict/rejected*) semasa memuat naik perubahan melalui Termux.
-
-5. **Semak Fail & Minta Fail Melalui Arahan Termux:**
-   Sentiasa semak fail mana yang diperlukan berdasarkan struktur projek di atas sebelum membuat sebarang perubahan. Jika kandungan fail tersebut belum diberikan oleh pengguna, minta pengguna memuat naiknya terlebih dahulu dengan menyertakan arahan Termux untuk menyalin fail tersebut terus ke folder `Download` telefon (contoh: `cp ~/KlipSync/<laluan_fail> ~/storage/downloads/<nama_fail>.txt`).
-
-6. **Wajib Jana & Kemas Kini Handoff Bersama Fail ZIP:**
-   Setiap kali fail `.zip` dijana, fail `PANDUAN_HANDOFF_AI.md` ini **WAJIB** dikemas kini (rekod perubahan siap, kemas kini struktur fail jika ada, dan kemas kini status fasa) serta dijana/dimasukkan sekali bersama fail `.zip` tersebut.
+1. **Jana Kod Penuh Dalam Fail ZIP:** Setiap kali ada pembetulan atau penambahan ciri, jana kod penuh (bukan serpihan/snippet) untuk setiap fail yang terlibat dan simpan ke dalam satu fail `.zip` lengkap dengan laluan folder asal dari root projek (contoh: `app/src/main/java/com/muzrc/klipsync/...`).
+2. **Hanya Pautan Muat Turun ZIP (Jangan Tunjuk Kod):** Dalam ruang chat, berikan pautan muat turun fail `.zip` sahaja dan **JANGAN paparkan blok kod sumber** dalam chat.
+3. **Jangan Jana Kod Tanpa Arahan:** Dilarang menjana sebarang fail kod atau fail `.zip` tanpa arahan yang jelas dan rasmi daripada pengguna.
+4. **Arahan Termux Selamat (`git pull --rebase` & `git push`):** Setiap kali menjana fail `.zip`, wajib sertakan arahan Termux lengkap untuk ekstrak `.zip`, `git pull --rebase --autostash`, `git add`, `git commit`, dan `git push` supaya tiada konflik atau ralat semasa push ke GitHub.
+5. **Semak & Minta Fail Sumber Dahulu:** Sebelum membuat sebarang ubah suai, semak fail mana yang perlu dirujuk. Jika fail tersebut belum diberikan oleh pengguna, minta pengguna hantar fail tersebut terlebih dahulu beserta arahan Termux untuk menyalin fail itu ke folder Download telefon (`~/storage/downloads/`).
+6. **Wajib Sertakan Handoff Terkini Dalam Setiap ZIP:** Setiap kali fail `.zip` dijana, fail `PANDUAN_HANDOFF_AI.md` yang telah dikemas kini (termasuk struktur fail jika berubah, rekod kerja siap, dan status fasa terkini) **wajib dijana dan disertakan sekali** di root fail `.zip`.
 
 ---
 
-# REKOD KERJA YANG SUDAH DIBUAT (KEKAL — DILARANG PADAM)
-> **Nota Penting:** Bahagian ini **DISIMPAN KEKAL** dan tidak boleh dipadam. Setiap tugasan yang selesai mesti direkodkan di sini secara terperinci dan mudah difahami.
+## 3. REKOD KERJA YANG SUDAH DIBUAT (SIMPAN KEKAL)
 
-* **[13 Dis 2026] Persediaan Awal & Dokumen Handoff:**
-  * Repositori `MuzRC/KlipSync` telah diklon ke Termux dan struktur penuh projek telah dieksport.
-  * Dokumen `PANDUAN_HANDOFF_AI.md` telah diwujudkan sebagai panduan tetap untuk sesi handoff AI.
+### [2026-12-13] Penyediaan Dokumen Panduan Handoff AI
+* **Fail terlibat:** `PANDUAN_HANDOFF_AI.md`
+* **Butiran:** Mencipta dokumen handoff rasmi projek **KlipSync** yang mengandungi peta penuh struktur fail projek (24 direktori, 68 fail), peraturan wajib aliran kerja AI (ZIP penuh mengikut laluan, tiada kod dalam chat, arahan Termux rebase/push, semakan fail sumber), rekod kekal perubahan, serta penjejakan fasa pembangunan.
+
+### [2026-12-13] Butang Tambah & Tolak (`+` / `-`) Tempoh Paparan Gambar
+* **Fail terlibat:** `app/src/main/java/com/muzrc/klipsync/ui/tabs/ClipsTabPanel.kt`
+* **Butiran:**
+  * Menambah butang `-` dan `+` (`OutlinedButton`, saiz `34.dp`, bucu `8.dp`) di bahagian kiri dan kanan *Slider* pada blok `if (clip.isImage)` untuk pelarasan tepat **Tempoh Paparan Gambar**.
+  * Setiap tekanan butang menolak atau menambah tempoh sebanyak **0.1 saat (`100ms`)** dalam julat **1.0 saat hingga 30.0 saat (`1000L..30000L`)**.
+  * Butang `-` automatik dinyahaktifkan apabila tempoh mencecah minimum (`1.0s`), dan butang `+` automatik dinyahaktifkan apabila mencecah maksimum (`30.0s`).
+  * Nilai paparan teks serta nilai seretan *Slider* dibundarkan kepada gandaan `100ms` (`snappedCurrentMs`) supaya paparan masa pada kad klip dan garis masa sentiasa tepat tanpa sela milisaat.
 
 ---
 
-# FASA DIRANCANG & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
-> **Nota:** AI dibenarkan memadam item di bawah apabila sesuatu fasa telah selesai dan dipindahkan ke bahagian **Rekod Kerja Yang Sudah Dibuat** di atas.
+## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
-### Sedang Dilaksanakan:
-* **Laras Halus Tempoh Paparan Gambar (`ClipsTabPanel.kt`):**
-  * Menambah butang tolak (`-`) dan tambah (`+`) di kiri dan kanan *slider* "Tempoh Paparan Gambar" untuk pelarasan halus (`0.1` saat setiap tekan, julat `1.0s` – `30.0s`).
-  * *Status:* Menunggu arahan pengguna untuk jana fail `.zip` penuh bersama `PANDUAN_HANDOFF_AI.md`.
+### Sedang Dilaksanakan
+* **Ujian & Pengesahan Kompilasi APK:** Ekstrak `KlipSync_ImageDurationButtons_v1.zip`, push ke GitHub melalui Termux, dan uji paparan serta fungsi butang `-` / `+` tempoh gambar pada peranti sebenar.
 
-### Dirancang & Dipersetujui:
-* *(Tiada lagi fasa tambahan direkodkan buat masa ini.)*
+### Dirancang & Dipersetujui
+* *(Belum ada fasa baharu yang ditetapkan — sedia untuk perancangan ciri seterusnya.)*

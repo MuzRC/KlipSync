@@ -481,23 +481,72 @@ fun ClipsTabPanel(
                     }
 
                     if (clip.isImage) {
-                        val sec = clip.singlePlayDurationMs / 1000f
+                        val currentMs = clip.singlePlayDurationMs.coerceIn(1000L, 30000L)
+                        val snappedCurrentMs = ((currentMs + 50L) / 100L) * 100L
+                        val sec = snappedCurrentMs / 1000f
                         Text(
                             text = "Tempoh Paparan Gambar: ${String.format(Locale.US, "%.1f", sec)} saat",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Slider(
-                            value = clip.singlePlayDurationMs.coerceIn(1000L, 30000L).toFloat(),
-                            onValueChange = { onImageDurationChange(clip.id, it.toLong()) },
-                            valueRange = 1000f..30000f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier.height(30.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val nextMs = (snappedCurrentMs - 100L).coerceIn(1000L, 30000L)
+                                    onImageDurationChange(clip.id, nextMs)
+                                },
+                                enabled = snappedCurrentMs > 1000L,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Text(
+                                    text = "-",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Slider(
+                                value = currentMs.toFloat(),
+                                onValueChange = {
+                                    val nextMs = (((it.toLong() + 50L) / 100L) * 100L).coerceIn(1000L, 30000L)
+                                    onImageDurationChange(clip.id, nextMs)
+                                },
+                                valueRange = 1000f..30000f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp)
+                            )
+
+                            OutlinedButton(
+                                onClick = {
+                                    val nextMs = (snappedCurrentMs + 100L).coerceIn(1000L, 30000L)
+                                    onImageDurationChange(clip.id, nextMs)
+                                },
+                                enabled = snappedCurrentMs < 30000L,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Text(
+                                    text = "+",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     } else {
                         Text(
                             text = "Potong: ${TimeFormatter.formatPreciseMs(clip.trimStartMs)} – ${TimeFormatter.formatPreciseMs(clip.trimEndMs)} • Laju ${clip.speed}x",
