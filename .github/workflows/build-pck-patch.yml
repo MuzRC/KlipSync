@@ -11,6 +11,9 @@ on:
         description: "Minimum versionCode APK yang menyokong patch ini (kosongkan untuk guna versi semasa)"
         required: false
         default: ""
+  push:
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -22,6 +25,11 @@ jobs:
   build-pck-patch:
     name: Package & Publish PCK Patch
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       github.actor != 'github-actions[bot]' &&
+       contains(github.event.head_commit.message, '[build-patch]'))
 
     steps:
       - name: 1. Checkout Repository
@@ -42,6 +50,7 @@ jobs:
           import hashlib
           import json
           import os
+          import re
           import subprocess
           import zipfile
 
@@ -72,6 +81,13 @@ jobs:
                   ).decode().strip()
               except Exception:
                   logs = ""
+              if logs:
+                  cleaned_lines = []
+                  for line in logs.splitlines():
+                      cleaned = re.sub(r"\s*\[(build-apk|build-patch|skip ci)\]\s*", " ", line, flags=re.IGNORECASE).strip()
+                      if cleaned and cleaned != "-":
+                          cleaned_lines.append(cleaned)
+                  logs = "\n".join(cleaned_lines)
               patch_notes = logs if logs else f"- Kemas kini pratetap Template & Penapis Warna (PCK Patch p{next_patch_ver})."
 
           assets_dir = "patch_assets"

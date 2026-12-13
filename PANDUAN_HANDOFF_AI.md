@@ -116,7 +116,10 @@
 1. **Jana Kod Penuh Dalam Fail ZIP:** Setiap kali ada pembetulan atau penambahan ciri, jana kod penuh (bukan serpihan/snippet) untuk setiap fail yang terlibat dan simpan ke dalam satu fail `.zip` lengkap dengan laluan folder asal dari root projek (contoh: `app/src/main/java/com/muzrc/klipsync/...`).
 2. **Hanya Pautan Muat Turun ZIP (Jangan Tunjuk Kod):** Dalam ruang chat, berikan pautan muat turun fail `.zip` sahaja dan **JANGAN paparkan blok kod sumber** dalam chat.
 3. **Jangan Jana Kod Tanpa Arahan:** Dilarang menjana sebarang fail kod atau fail `.zip` tanpa arahan yang jelas dan rasmi daripada pengguna.
-4. **Arahan Termux Selamat (`git pull --rebase` & `git push`):** Setiap kali menjana fail `.zip`, wajib sertakan arahan Termux lengkap untuk ekstrak `.zip`, `git pull --rebase --autostash`, `git add`, `git commit`, dan `git push` supaya tiada konflik atau ralat semasa push ke GitHub.
+4. **Arahan Termux Selamat (`git pull --rebase` & `git push`) Dengan Tag Auto-Build:** Setiap kali menjana fail `.zip`, wajib sertakan arahan Termux lengkap untuk `git pull --rebase --autostash`, ekstrak `.zip`, `git add`, `git commit`, dan `git push` supaya tiada konflik atau ralat semasa push ke GitHub. Sertakan tag pencetus yang tepat pada mesej `git commit`:
+   * Tambah `[build-apk]` pada hujung mesej commit jika perubahan melibatkan kod Kotlin/UI/Rust/Gradle (**Wajib Full APK**).
+   * Tambah `[build-patch]` pada hujung mesej commit jika perubahan hanya melibatkan aset dalam `patch_assets/` (**PCK Patch Kecil**).
+   * Jangan letak sebarang tag jika sekadar kemas kini dokumen/workflow tanpa perlu bina APK atau Patch, dan **jangan gabung** kedua-dua tag dalam satu commit yang sama (supaya tidak berlaku konflik `version.json`).
 5. **Semak & Minta Fail Sumber Dahulu:** Sebelum membuat sebarang ubah suai, semak fail mana yang perlu dirujuk. Jika fail tersebut belum diberikan oleh pengguna, minta pengguna hantar fail tersebut terlebih dahulu beserta arahan Termux untuk menyalin fail itu ke folder Download telefon (`~/storage/downloads/`).
 6. **Wajib Sertakan Handoff Terkini Dalam Setiap ZIP:** Setiap kali fail `.zip` dijana, fail `PANDUAN_HANDOFF_AI.md` yang telah dikemas kini (termasuk struktur fail jika berubah, rekod kerja siap, dan status fasa terkini) **wajib dijana dan disertakan sekali** di root fail `.zip`.
 
@@ -166,22 +169,31 @@
   * **Tempoh Transisi / Pertindihan:** Menambah butang `-` dan `+` (`OutlinedButton`, saiz `34.dp`, bucu `8.dp`) di kiri dan kanan *Slider* dengan langkah **0.1 saat (`100ms`)** dalam julat **0.3s hingga 2.5s (`300L..2500L`)**, dibundarkan kepada gandaan `100ms` dan automatik dinyahaktifkan pada had minimum/maksimum.
   * **Tahap Zoom / Jarak Gerakan Pan (`motionIntensity`):** Menambah butang `-` dan `+` seragam (`34.dp`) di kiri dan kanan *Slider* dengan langkah **1% (`0.01f`)** dalam julat **5% hingga 50% (`0.05f..0.50f`)**, menggunakan pembundaran tepat (`roundToInt`) supaya paparan peratusan dan gandaan zoom sentiasa tepat.
 
+### [2026-12-13] Pencetus Auto-Build GitHub Actions Melalui Tag Commit (`[build-apk]` & `[build-patch]`)
+* **Fail terlibat:** `.github/workflows/build-apk.yml`, `.github/workflows/build-pck-patch.yml`, `PANDUAN_HANDOFF_AI.md`
+* **Butiran:**
+  * Menambah pencetus `push` pada branch `main` di kedua-dua workflow di samping `workflow_dispatch` manual sedia ada.
+  * `build-apk.yml` hanya berjalan secara automatik apabila mesej commit mengandungi `[build-apk]` (dan bukan commit automatik `github-actions[bot]`).
+  * `build-pck-patch.yml` hanya berjalan secara automatik apabila mesej commit mengandungi `[build-patch]` (dan bukan commit automatik `github-actions[bot]`).
+  * Push biasa tanpa tag tidak akan mencetuskan sebarang binaan bagi menjimatkan kuota GitHub Actions.
+  * Skrip penjanaan nota keluaran pada kedua-dua workflow membersihkan tag `[build-apk]`, `[build-patch]`, dan `[skip ci]` secara automatik supaya nota perubahan kekal kemas untuk pengguna.
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 > **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
 
-| Kategori Kemas Kini | Laluan Fail / Folder Terlibat | Cara Kemas Kini & Batasan |
+| Kategori Kemas Kini | Laluan Fail / Folder Terlibat | Cara Kemas Kini & Tag Commit Termux |
 | :--- | :--- | :--- |
-| **BOLEH GUNA `pck_patch` KECIL** *(Saiz KB, tanpa install semula APK — jalankan workflow `Build KlipSync PCK Patch`)* | `patch_assets/templates.json`<br>`patch_assets/color_presets.json`<br>`version.json` *(medan `patchVersion`, `patchMinVersionCode`, `patchNotes`, `patchUrl`, `patchSha256`)*<br>`.github/workflows/build-pck-patch.yml` | Boleh tambah, ubah, atau susun semula pratetap **Template Video** (nama, penerangan, kategori, nisbah skrin, mod crop, tona warna, transisi, gerakan kamera, kelajuan) dan pratetap **Penapis Warna Tambahan** (gabungan `basePreset` + `brightness`, `contrast`, `saturation`). *(Syarat: Pengguna mesti sudah memasang sekurang-kurangnya 1 kali Full APK yang mengandungi `PckPatchManager`.)* |
-| **WAJIB FULL APK** *(Jalankan workflow `Build KlipSync Release APK` — pengguna perlu muat turun & install APK baharu)* | **UI & Skrin:** `app/src/main/java/com/muzrc/klipsync/ui/**` (`EditorScreen.kt`, `components/*`, `dialogs/*`, `tabs/*`, `theme/*`)<br>**Logik & Negeri:** `MainActivity.kt`, `viewmodel/EditorViewModel.kt`, `preview/PreviewPlayerController.kt`, `util/**` (`PckPatchManager.kt`, `UpdateChecker.kt`, `DraftStorageManager.kt`, dll.)<br>**Enjin Media:** `media/**` (`VideoExporter.kt`, `ColorMatrixBuilder.kt`, `BeatDetector.kt`, dll.)<br>**Model & Enum:** `model/**`<br>**Teras Natif Rust:** `app/src/main/rust/**`, `nativecore/NativeCoreBridge.kt`<br>**Konfigurasi & Sumber:** `app/src/main/AndroidManifest.xml`, `app/src/main/res/**`, `app/build.gradle.kts`, `app/proguard-rules.pro`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` | Sebarang perubahan susun atur UI/butang baharu, pembaikan *bug* Kotlin/Compose, penambahan medan enum baharu, perubahan logik eksport/pratonton, ubah suai kod Rust, perubahan kebenaran Android, atau kemas kini versi pustaka Gradle **wajib** dibina sebagai Full APK. |
+| **BOLEH GUNA `pck_patch` KECIL** *(Saiz KB, tanpa install semula APK)* | `patch_assets/templates.json`<br>`patch_assets/color_presets.json`<br>`version.json` *(medan `patchVersion`, `patchMinVersionCode`, `patchNotes`, `patchUrl`, `patchSha256`)*<br>`.github/workflows/build-pck-patch.yml` | Boleh tambah, ubah, atau susun semula pratetap **Template Video** (nama, penerangan, kategori, nisbah skrin, mod crop, tona warna, transisi, gerakan kamera, kelajuan) dan pratetap **Penapis Warna Tambahan** (gabungan `basePreset` + `brightness`, `contrast`, `saturation`).<br>**Tag Termux:** letak `[build-patch]` dalam mesej commit (atau jalankan workflow `Build KlipSync PCK Patch` secara manual). |
+| **WAJIB FULL APK** *(Pengguna perlu muat turun & install APK baharu)* | **UI & Skrin:** `app/src/main/java/com/muzrc/klipsync/ui/**` (`EditorScreen.kt`, `components/*`, `dialogs/*`, `tabs/*`, `theme/*`)<br>**Logik & Negeri:** `MainActivity.kt`, `viewmodel/EditorViewModel.kt`, `preview/PreviewPlayerController.kt`, `util/**` (`PckPatchManager.kt`, `UpdateChecker.kt`, `DraftStorageManager.kt`, dll.)<br>**Enjin Media:** `media/**` (`VideoExporter.kt`, `ColorMatrixBuilder.kt`, `BeatDetector.kt`, dll.)<br>**Model & Enum:** `model/**`<br>**Teras Natif Rust:** `app/src/main/rust/**`, `nativecore/NativeCoreBridge.kt`<br>**Konfigurasi & Sumber:** `app/src/main/AndroidManifest.xml`, `app/src/main/res/**`, `app/build.gradle.kts`, `app/proguard-rules.pro`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` | Sebarang perubahan susun atur UI/butang baharu, pembaikan *bug* Kotlin/Compose, penambahan medan enum baharu, perubahan logik eksport/pratonton, ubah suai kod Rust, perubahan kebenaran Android, atau kemas kini versi pustaka Gradle **wajib** dibina sebagai Full APK.<br>**Tag Termux:** letak `[build-apk]` dalam mesej commit (atau jalankan workflow `Build KlipSync Release APK` secara manual). |
 
 ---
 
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Full APK:** Ekstrak `KlipSync_TransitionAndMotionButtons_v1.zip`, push ke GitHub, dan jalankan workflow **Build KlipSync Release APK** di GitHub Actions untuk menguji butang `-` / `+` baharu pada Tempoh Transisi dan Tahap Gerakan Kamera (Zoom / Pan).
-2. **Ujian `pck_patch`:** Jalankan workflow **Build KlipSync PCK Patch** jika belum dicuba, kemudian tekan semak kemas kini dalam tab **Dev Log** di KlipSync untuk sahkan patch ringan aktif serta-merta.
+1. **Push Kemas Kini Workflow Auto-Build:** Ekstrak `KlipSync_AutoBuildTriggers_v1.zip` dan push ke GitHub melalui Termux.
+2. **Ujian Pencetus Tag `[build-apk]` & `[build-patch]`:** Sahkan binaan automatik berjalan di tab GitHub Actions apabila push menggunakan tag `[build-apk]` atau `[build-patch]`, dan tidak berjalan apabila push tanpa tag.
 
 ### Dirancang & Dipersetujui
 * *(Sedia untuk penambahan ciri baharu atau pengembangan jenis aset `pck_patch` seterusnya mengikut keperluan pengguna.)*

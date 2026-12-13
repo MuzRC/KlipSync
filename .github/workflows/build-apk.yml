@@ -2,6 +2,9 @@ name: Build KlipSync Release APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -14,6 +17,11 @@ jobs:
   build-release:
     name: Build, Version & Publish Release
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       github.actor != 'github-actions[bot]' &&
+       contains(github.event.head_commit.message, '[build-apk]'))
 
     steps:
       - name: 1. Checkout Repository
@@ -46,7 +54,7 @@ jobs:
           echo "Versi APK Dijana: v$APP_VERSION (Build Code: $TOTAL_COMMITS)"
 
           python3 - << 'EOF'
-          import json, os, subprocess, urllib.request
+          import json, os, re, subprocess, urllib.request
 
           app_ver = os.environ["APP_VERSION"]
           api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -63,6 +71,14 @@ jobs:
               raw_logs = subprocess.check_output(
                   ["git", "log", "-10", "--pretty=format:- %s"]
               ).decode().strip()
+
+          if raw_logs:
+              cleaned_lines = []
+              for line in raw_logs.splitlines():
+                  cleaned = re.sub(r"\s*\[(build-apk|build-patch|skip ci)\]\s*", " ", line, flags=re.IGNORECASE).strip()
+                  if cleaned and cleaned != "-":
+                      cleaned_lines.append(cleaned)
+              raw_logs = "\n".join(cleaned_lines)
 
           if not raw_logs:
               raw_logs = "- Penambahbaikan prestasi dan kestabilan aplikasi."
