@@ -80,6 +80,7 @@ import com.muzrc.klipsync.model.VideoClip
 import com.muzrc.klipsync.model.VideoEndBehavior
 import com.muzrc.klipsync.util.TimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -388,23 +389,72 @@ fun ClipsTabPanel(
                     if (transitionConfig.joinMode == JoinMode.OVERLAP ||
                         transitionConfig.transitionType != TransitionType.NONE
                     ) {
-                        val sec = transitionConfig.durationMs / 1000f
+                        val currentTransMs = transitionConfig.durationMs.coerceIn(300L, 2500L)
+                        val snappedTransMs = (((currentTransMs + 50L) / 100L) * 100L).coerceIn(300L, 2500L)
+                        val sec = snappedTransMs / 1000f
                         Text(
                             text = "Tempoh Transisi / Pertindihan: ${String.format(Locale.US, "%.1f", sec)}s",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Slider(
-                            value = transitionConfig.durationMs.toFloat(),
-                            onValueChange = { onTransitionDurationChange(it.toLong()) },
-                            valueRange = 300f..2500f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier.height(30.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val nextMs = (snappedTransMs - 100L).coerceIn(300L, 2500L)
+                                    onTransitionDurationChange(nextMs)
+                                },
+                                enabled = snappedTransMs > 300L,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Text(
+                                    text = "-",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Slider(
+                                value = currentTransMs.toFloat(),
+                                onValueChange = {
+                                    val nextMs = (((it.toLong() + 50L) / 100L) * 100L).coerceIn(300L, 2500L)
+                                    onTransitionDurationChange(nextMs)
+                                },
+                                valueRange = 300f..2500f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp)
+                            )
+
+                            OutlinedButton(
+                                onClick = {
+                                    val nextMs = (snappedTransMs + 100L).coerceIn(300L, 2500L)
+                                    onTransitionDurationChange(nextMs)
+                                },
+                                enabled = snappedTransMs < 2500L,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Text(
+                                    text = "+",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -637,12 +687,15 @@ fun ClipsTabPanel(
                     }
 
                     if (clip.motionEffect != CameraMotionEffect.NONE) {
-                        val pct = (clip.motionIntensity * 100).toInt()
+                        val currentPct = (clip.motionIntensity.coerceIn(0.05f, 0.50f) * 100f)
+                            .roundToInt()
+                            .coerceIn(5, 50)
+                        val snappedIntensity = currentPct / 100f
                         val amountLabel = when (clip.motionEffect) {
-                            CameraMotionEffect.ZOOM_IN -> "Tahap Zoom In: +$pct% (1.00x → ${String.format(Locale.US, "%.2fx", 1.0f + clip.motionIntensity)})"
-                            CameraMotionEffect.ZOOM_OUT -> "Tahap Zoom Out: -$pct% (${String.format(Locale.US, "%.2fx", 1.0f + clip.motionIntensity)} → 1.00x)"
+                            CameraMotionEffect.ZOOM_IN -> "Tahap Zoom In: +$currentPct% (1.00x → ${String.format(Locale.US, "%.2fx", 1.0f + snappedIntensity)})"
+                            CameraMotionEffect.ZOOM_OUT -> "Tahap Zoom Out: -$currentPct% (${String.format(Locale.US, "%.2fx", 1.0f + snappedIntensity)} → 1.00x)"
                             CameraMotionEffect.PAN_LEFT,
-                            CameraMotionEffect.PAN_RIGHT -> "Jarak Gerakan Pan: $pct%"
+                            CameraMotionEffect.PAN_RIGHT -> "Jarak Gerakan Pan: $currentPct%"
                             else -> ""
                         }
                         Text(
@@ -650,17 +703,64 @@ fun ClipsTabPanel(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Slider(
-                            value = clip.motionIntensity,
-                            onValueChange = { onMotionIntensityChange(clip.id, it) },
-                            valueRange = 0.05f..0.50f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier.height(30.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val nextPct = (currentPct - 1).coerceIn(5, 50)
+                                    onMotionIntensityChange(clip.id, nextPct / 100f)
+                                },
+                                enabled = currentPct > 5,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Text(
+                                    text = "-",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Slider(
+                                value = snappedIntensity,
+                                onValueChange = {
+                                    val nextPct = (it * 100f).roundToInt().coerceIn(5, 50)
+                                    onMotionIntensityChange(clip.id, nextPct / 100f)
+                                },
+                                valueRange = 0.05f..0.50f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp)
+                            )
+
+                            OutlinedButton(
+                                onClick = {
+                                    val nextPct = (currentPct + 1).coerceIn(5, 50)
+                                    onMotionIntensityChange(clip.id, nextPct / 100f)
+                                },
+                                enabled = currentPct < 50,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Text(
+                                    text = "+",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
 
                     FlowRow(

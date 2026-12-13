@@ -160,6 +160,12 @@
   * **Workflow GitHub Actions:** Menambah `.github/workflows/build-pck-patch.yml` untuk membungkus `patch_assets/` menjadi `klipsync_patch.pck`, menerbitkan GitHub Release `pck-patch-vN` (`make_latest: false`), dan mengemas kini medan `patch*` dalam `version.json`. Mengemas kini `build-apk.yml` supaya sentiasa mengekalkan medan `patch*` sedia ada setiap kali APK penuh dibina.
   * **Pengecilan Saiz APK (R8/ProGuard):** Mengaktifkan `isMinifyEnabled = true` dan `isShrinkResources = true` pada `buildTypes.release` dalam `app/build.gradle.kts`, disertai peraturan keselamatan ProGuard dalam `app/proguard-rules.pro` untuk mengekalkan semua fungsi JNI Rust (`NativeCoreBridge`), kelas `model.**` & enum, anotasi `@Keep`, serta komponen `androidx.media3.**`.
 
+### [2026-12-13] Butang Tambah & Tolak (`-` / `+`) Tempoh Transisi & Tahap Gerakan Kamera
+* **Fail terlibat:** `app/src/main/java/com/muzrc/klipsync/ui/tabs/ClipsTabPanel.kt`
+* **Butiran:**
+  * **Tempoh Transisi / Pertindihan:** Menambah butang `-` dan `+` (`OutlinedButton`, saiz `34.dp`, bucu `8.dp`) di kiri dan kanan *Slider* dengan langkah **0.1 saat (`100ms`)** dalam julat **0.3s hingga 2.5s (`300L..2500L`)**, dibundarkan kepada gandaan `100ms` dan automatik dinyahaktifkan pada had minimum/maksimum.
+  * **Tahap Zoom / Jarak Gerakan Pan (`motionIntensity`):** Menambah butang `-` dan `+` seragam (`34.dp`) di kiri dan kanan *Slider* dengan langkah **1% (`0.01f`)** dalam julat **5% hingga 50% (`0.05f..0.50f`)**, menggunakan pembundaran tepat (`roundToInt`) supaya paparan peratusan dan gandaan zoom sentiasa tepat.
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 > **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
@@ -174,8 +180,8 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina 1 Kali Full APK Asas:** Ekstrak `KlipSync_PckPatch_And_ApkOptimize_v1.zip`, push ke GitHub, dan jalankan workflow **Build KlipSync Release APK** di GitHub Actions supaya enjin `PckPatchManager` serta pengecilan R8/ProGuard masuk ke dalam APK telefon.
-2. **Ujian Pertama `pck_patch`:** Selepas Full APK baharu dipasang pada telefon, jalankan workflow **Build KlipSync PCK Patch** di GitHub Actions, kemudian tekan butang semak kemas kini dalam tab **Dev Log** di KlipSync untuk sahkan patch `p1` (2 template bonus + 4 pratetap warna tambahan) dimuat turun dan aktif serta-merta tanpa install APK.
+1. **Push & Bina Full APK:** Ekstrak `KlipSync_TransitionAndMotionButtons_v1.zip`, push ke GitHub, dan jalankan workflow **Build KlipSync Release APK** di GitHub Actions untuk menguji butang `-` / `+` baharu pada Tempoh Transisi dan Tahap Gerakan Kamera (Zoom / Pan).
+2. **Ujian `pck_patch`:** Jalankan workflow **Build KlipSync PCK Patch** jika belum dicuba, kemudian tekan semak kemas kini dalam tab **Dev Log** di KlipSync untuk sahkan patch ringan aktif serta-merta.
 
 ### Dirancang & Dipersetujui
-* *(Sedia untuk penambahan ciri baharu atau pengembangan jenis aset `pck_patch` seterusnya seperti pek gaya sari kata/lirik JSON jika diperlukan kelak.)*
+* *(Sedia untuk penambahan ciri baharu atau pengembangan jenis aset `pck_patch` seterusnya mengikut keperluan pengguna.)*
