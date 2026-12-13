@@ -23,6 +23,8 @@ import com.muzrc.klipsync.model.ExportFrameRate
 import com.muzrc.klipsync.model.ExportResolution
 import com.muzrc.klipsync.model.ExportState
 import com.muzrc.klipsync.model.JoinMode
+import com.muzrc.klipsync.model.PatchColorPreset
+import com.muzrc.klipsync.model.PckPatchReleaseData
 import com.muzrc.klipsync.model.SubtitleItem
 import com.muzrc.klipsync.model.TransitionConfig
 import com.muzrc.klipsync.model.TransitionType
@@ -36,6 +38,8 @@ import com.muzrc.klipsync.model.WatermarkPosition
 import com.muzrc.klipsync.preview.PreviewPlayerController
 import com.muzrc.klipsync.util.DraftStorageManager
 import com.muzrc.klipsync.util.ExportDebugLogger
+import com.muzrc.klipsync.util.PckPatchInstallResult
+import com.muzrc.klipsync.util.PckPatchManager
 import com.muzrc.klipsync.util.SavedDraftSummary
 import com.muzrc.klipsync.util.SubtitleParser
 import com.muzrc.klipsync.util.UpdateChecker
@@ -73,6 +77,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var exportJob: Job? = null
     private var autosaveJob: Job? = null
     private var updateDownloadJob: Job? = null
+    private var patchInstallJob: Job? = null
     private var activeDownloadId: Long = -1L
     private var activeDownloadRelease: UpdateReleaseData? = null
     private var isUpdateDialogHiddenByUser: Boolean = false
@@ -81,6 +86,20 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         ExportDebugLogger.init(appContext)
         startPlaybackTicker()
         refreshDrafts()
+        loadInstalledPckPatch()
+    }
+
+    private fun loadInstalledPckPatch() {
+        viewModelScope.launch {
+            val loaded = PckPatchManager.loadInstalledPatch(appContext)
+            _uiState.update {
+                it.copy(
+                    installedPatchVersion = loaded.patchVersion,
+                    availableTemplates = loaded.templates,
+                    patchColorPresets = loaded.colorPresets
+                )
+            }
+        }
     }
 
     private fun startPlaybackTicker() {
@@ -197,7 +216,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         lastContinuousActionKey = ""
         lastContinuousActionMs = 0L
 
-        val freshState = EditorUiState()
+        val cur = _uiState.value
+        val freshState = EditorUiState(
+            installedPatchVersion = cur.installedPatchVersion,
+            availableTemplates = cur.availableTemplates,
+            patchColorPresets = cur.patchColorPresets
+        )
         _uiState.value = freshState
         syncPreviewWithState(freshState)
         playerController.seekTo(0L)
@@ -221,7 +245,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             isPlaying = false,
             currentPositionMs = safePos,
             canUndo = undoStack.isNotEmpty(),
-            canRedo = redoStack.isNotEmpty()
+            canRedo = redoStack.isNotEmpty(),
+            installedPatchVersion = current.installedPatchVersion,
+            availableTemplates = current.availableTemplates,
+            patchColorPresets = current.patchColorPresets
         )
 
         _uiState.value = restored
@@ -244,7 +271,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             isPlaying = false,
             currentPositionMs = safePos,
             canUndo = undoStack.isNotEmpty(),
-            canRedo = redoStack.isNotEmpty()
+            canRedo = redoStack.isNotEmpty(),
+            installedPatchVersion = current.installedPatchVersion,
+            availableTemplates = current.availableTemplates,
+            patchColorPresets = current.patchColorPresets
         )
 
         _uiState.value = restored
@@ -697,6 +727,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun applyPatchColorPreset(preset: PatchColorPreset) {
+        updateProjectState(syncPreview = false) { state ->
+            state.copy(colorConfig = preset.toColorFilterConfig())
+        }
+    }
+
     fun setBrightness(value: Float) {
         updateProjectState(continuousKey = "brightness", syncPreview = false) { state ->
             state.copy(colorConfig = state.colorConfig.copy(brightness = value.coerceIn(-0.5f, 0.5f)))
@@ -1108,10 +1144,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 undoStack.clear()
                 redoStack.clear()
                 lastContinuousActionKey = ""
+                val cur = _uiState.value
                 val cleanLoaded = loadedState.copy(
                     canUndo = false,
                     canRedo = false,
-                    currentPositionMs = 0L
+                    currentPositionMs = 0L,
+                    installedPatchVersion = cur.installedPatchVersion,
+                    availableTemplates = cur.availableTemplates,
+                    patchColorPresets = cur.patchColorPresets
                 )
                 _uiState.value = cleanLoaded
                 syncPreviewWithState(cleanLoaded)
@@ -1171,7 +1211,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         ExportDebugLogger.clear(appContext)
     }
 
-    // --- Semak & Muat Turun Kemas Kini (Background + Progress Bar) ---
+    // --- Semak & Muat Turun Kemas Kini (APK Penuh + PCK Patch) ---
     fun checkForUpdatesManual() {
         val currentRelease = activeDownloadRelease
         if (activeDownloadId > 0L && currentRelease != null && updateDownloadJob?.isActive == true) {
@@ -1206,8 +1246,68 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             isUpdateDialogHiddenByUser = false
             _uiState.update { it.copy(updateCheckState = UpdateCheckState.Checking()) }
-            val result = UpdateChecker.checkForUpdates()
+            val result = UpdateChecker.checkForUpdates(appContext)
             _uiState.update { it.copy(updateCheckState = result) }
+        }
+    }
+
+    fun startPatchUpdate(patch: PckPatchReleaseData) {
+        patchInstallJob?.cancel()
+        patchInstallJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    updateCheckState = UpdateCheckState.PatchApplying(
+                        patch = patch,
+                        progressPercent = 5,
+                        statusText = "Memulakan pemasangan PCK patch..."
+                    )
+                )
+            }
+
+            val result = PckPatchManager.downloadAndInstallPatch(
+                context = appContext,
+                patch = patch,
+                onProgress = { pct, status ->
+                    _uiState.update {
+                        it.copy(
+                            updateCheckState = UpdateCheckState.PatchApplying(
+                                patch = patch,
+                                progressPercent = pct,
+                                statusText = status
+                            )
+                        )
+                    }
+                }
+            )
+
+            when (result) {
+                is PckPatchInstallResult.Success -> {
+                    val loaded = result.state
+                    _uiState.update {
+                        it.copy(
+                            installedPatchVersion = loaded.patchVersion,
+                            availableTemplates = loaded.templates,
+                            patchColorPresets = loaded.colorPresets,
+                            updateCheckState = UpdateCheckState.PatchApplied(
+                                patchVersion = loaded.patchVersion,
+                                templateCount = loaded.templates.size,
+                                colorPresetCount = loaded.colorPresets.size
+                            )
+                        )
+                    }
+                }
+
+                is PckPatchInstallResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            updateCheckState = UpdateCheckState.Error(
+                                message = result.message,
+                                errorCode = UpdateCheckState.ErrorCode.NETWORK
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -1348,6 +1448,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         exportJob?.cancel()
         autosaveJob?.cancel()
         updateDownloadJob?.cancel()
+        patchInstallJob?.cancel()
         playerController.release()
         super.onCleared()
     }

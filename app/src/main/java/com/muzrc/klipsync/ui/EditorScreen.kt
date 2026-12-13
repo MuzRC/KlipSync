@@ -274,6 +274,8 @@ fun EditorScreen(viewModel: EditorViewModel) {
                                 EditorTab.TEMPLATES -> TemplatesTabPanel(
                                     activeTemplateId = state.activeTemplateId,
                                     hasClips = state.clips.isNotEmpty(),
+                                    templates = state.availableTemplates,
+                                    installedPatchVersion = state.installedPatchVersion,
                                     onApplyTemplate = { template -> viewModel.applyTemplate(template) },
                                     onResetTemplate = { viewModel.resetTemplateToDefault() }
                                 )
@@ -287,7 +289,9 @@ fun EditorScreen(viewModel: EditorViewModel) {
 
                                 EditorTab.COLOR -> ColorTabPanel(
                                     colorConfig = state.colorConfig,
+                                    patchPresets = state.patchColorPresets,
                                     onPresetChange = { viewModel.setColorPreset(it) },
+                                    onApplyPatchPreset = { viewModel.applyPatchColorPreset(it) },
                                     onBrightnessChange = { viewModel.setBrightness(it) },
                                     onContrastChange = { viewModel.setContrast(it) },
                                     onSaturationChange = { viewModel.setSaturation(it) },
@@ -623,6 +627,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
         onStartDownload = { release -> viewModel.startUpdateDownload(release) },
         onCancelDownload = { downloadId -> viewModel.cancelUpdateDownload(downloadId) },
         onInstallApk = { downloadId, localUri -> viewModel.installDownloadedUpdate(downloadId, localUri) },
+        onApplyPatch = { patch -> viewModel.startPatchUpdate(patch) },
         onDismiss = { viewModel.dismissUpdateDialog() }
     )
 }

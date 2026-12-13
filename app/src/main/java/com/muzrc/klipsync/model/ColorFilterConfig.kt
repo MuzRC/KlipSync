@@ -9,6 +9,22 @@ enum class ColorFilterPreset(val label: String) {
     VIVID("Cerah & Kontras")
 }
 
+data class PatchColorPreset(
+    val id: String,
+    val label: String,
+    val basePreset: ColorFilterPreset = ColorFilterPreset.NONE,
+    val brightness: Float = 0.0f,
+    val contrast: Float = 1.0f,
+    val saturation: Float = 1.0f
+) {
+    fun toColorFilterConfig(): ColorFilterConfig = ColorFilterConfig(
+        preset = basePreset,
+        brightness = brightness.coerceIn(-0.5f, 0.5f),
+        contrast = contrast.coerceIn(0.5f, 1.5f),
+        saturation = saturation.coerceIn(0f, 2f)
+    )
+}
+
 data class ColorFilterConfig(
     val preset: ColorFilterPreset = ColorFilterPreset.NONE,
     val brightness: Float = 0.0f,   // -0.5f ke 0.5f

@@ -28,7 +28,7 @@ data class VideoTemplate(
 
 object VideoTemplatePresets {
 
-    val allTemplates: List<VideoTemplate> = listOf(
+    val builtInTemplates: List<VideoTemplate> = listOf(
         VideoTemplate(
             id = "tiktok_cinematic_warm",
             name = "TikTok Sinematik Hangat",
@@ -222,6 +222,37 @@ object VideoTemplatePresets {
             clipSpeed = 1.0f
         )
     )
+
+    @Volatile
+    private var activeTemplatesCache: List<VideoTemplate> = builtInTemplates
+
+    val allTemplates: List<VideoTemplate>
+        get() = activeTemplatesCache
+
+    fun applyPatchedTemplates(
+        patchedTemplates: List<VideoTemplate>,
+        replaceBuiltIn: Boolean = false
+    ): List<VideoTemplate> {
+        if (patchedTemplates.isEmpty()) {
+            activeTemplatesCache = builtInTemplates
+            return activeTemplatesCache
+        }
+        val merged = if (replaceBuiltIn) {
+            patchedTemplates
+        } else {
+            val byId = LinkedHashMap<String, VideoTemplate>()
+            builtInTemplates.forEach { byId[it.id] = it }
+            patchedTemplates.forEach { byId[it.id] = it }
+            byId.values.toList()
+        }
+        activeTemplatesCache = merged
+        return merged
+    }
+
+    fun resetToBuiltIn(): List<VideoTemplate> {
+        activeTemplatesCache = builtInTemplates
+        return activeTemplatesCache
+    }
 
     fun findById(id: String?): VideoTemplate? {
         if (id.isNullOrBlank()) return null

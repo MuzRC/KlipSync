@@ -1,6 +1,11 @@
 {
-  "latestVersion": "1.7.4",
-  "versionCode": 174,
-  "releaseNotes": "- Tambahan butang kawalan untuk melaraskan tempoh paparan gambar dengan lebih mudah.\n- Penambahbaikan pada fungsi perpindahan peranti untuk pengalaman yang lebih lancar.\n- Kemas kini aplikasi kepada versi 1.7.0.",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.7.4/KlipSync-v1.7.4-signed.apk"
+  "latestVersion": "1.7.0",
+  "versionCode": 170,
+  "releaseNotes": "- Add files via upload\n- chore: kemaskini version.json ke v1.6.8 (build 168) [skip ci]",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.7.0/KlipSync-v1.7.0-signed.apk",
+  "patchVersion": 0,
+  "patchMinVersionCode": 170,
+  "patchNotes": "",
+  "patchUrl": "",
+  "patchSha256": ""
 }

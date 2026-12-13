@@ -4,6 +4,10 @@
 
 ```text
 .
+├── .github
+│   └── workflows
+│       ├── build-apk.yml
+│       └── build-pck-patch.yml
 ├── PANDUAN_HANDOFF_AI.md
 ├── README.md
 ├── app
@@ -76,6 +80,7 @@
 │           │               │   ├── DraftStorageManager.kt
 │           │               │   ├── ExportDebugLogger.kt
 │           │               │   ├── GallerySaver.kt
+│           │               │   ├── PckPatchManager.kt
 │           │               │   ├── SubtitleParser.kt
 │           │               │   ├── TimeFormatter.kt
 │           │               │   └── UpdateChecker.kt
@@ -93,10 +98,13 @@
 │                   └── lib.rs
 ├── build.gradle.kts
 ├── gradle.properties
+├── patch_assets
+│   ├── color_presets.json
+│   └── templates.json
 ├── settings.gradle.kts
 └── version.json
 
-24 directories, 68 files
+27 directories, 73 files
 ```
 
 ---
@@ -118,7 +126,7 @@
 
 ### [2026-12-13] Penyediaan Dokumen Panduan Handoff AI
 * **Fail terlibat:** `PANDUAN_HANDOFF_AI.md`
-* **Butiran:** Mencipta dokumen handoff rasmi projek **KlipSync** yang mengandungi peta penuh struktur fail projek (24 direktori, 68 fail), peraturan wajib aliran kerja AI (ZIP penuh mengikut laluan, tiada kod dalam chat, arahan Termux rebase/push, semakan fail sumber), rekod kekal perubahan, serta penjejakan fasa pembangunan.
+* **Butiran:** Mencipta dokumen handoff rasmi projek **KlipSync** yang mengandungi peta penuh struktur fail projek, peraturan wajib aliran kerja AI (ZIP penuh mengikut laluan, tiada kod dalam chat, arahan Termux rebase/push, semakan fail sumber), rekod kekal perubahan, serta penjejakan fasa pembangunan.
 
 ### [2026-12-13] Butang Tambah & Tolak (`+` / `-`) Tempoh Paparan Gambar
 * **Fail terlibat:** `app/src/main/java/com/muzrc/klipsync/ui/tabs/ClipsTabPanel.kt`
@@ -128,12 +136,46 @@
   * Butang `-` automatik dinyahaktifkan apabila tempoh mencecah minimum (`1.0s`), dan butang `+` automatik dinyahaktifkan apabila mencecah maksimum (`30.0s`).
   * Nilai paparan teks serta nilai seretan *Slider* dibundarkan kepada gandaan `100ms` (`snappedCurrentMs`) supaya paparan masa pada kad klip dan garis masa sentiasa tepat tanpa sela milisaat.
 
+### [2026-12-13] Sistem Dwi-Lapisan Kemas Kini: `pck_patch` (OTA Ringan) + Pengoptimuman Saiz APK (R8/ProGuard)
+* **Fail terlibat:**
+  * `app/build.gradle.kts`, `app/proguard-rules.pro`
+  * `app/src/main/java/com/muzrc/klipsync/util/PckPatchManager.kt` *(baharu)*
+  * `app/src/main/java/com/muzrc/klipsync/util/UpdateChecker.kt`
+  * `app/src/main/java/com/muzrc/klipsync/model/UpdateInfo.kt`
+  * `app/src/main/java/com/muzrc/klipsync/model/ColorFilterConfig.kt`
+  * `app/src/main/java/com/muzrc/klipsync/model/VideoTemplate.kt`
+  * `app/src/main/java/com/muzrc/klipsync/model/EditorUiState.kt`
+  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/dialogs/UpdateDialog.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/TemplatesTabPanel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/ColorTabPanel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
+  * `patch_assets/templates.json`, `patch_assets/color_presets.json` *(baharu)*
+  * `.github/workflows/build-apk.yml`, `.github/workflows/build-pck-patch.yml` *(baharu)*
+  * `version.json`
+* **Butiran:**
+  * **Enjin `pck_patch` (`PckPatchManager.kt`):** Memuat turun arkib `klipsync_patch.pck` (format ZIP bersaiz KB) dengan sokongan redirect GitHub Releases, semakan integriti `SHA-256`, perlindungan *zip-slip*, had keselamatan 10 MB, dan pertukaran direktori secara atomik ke `filesDir/pck_patch/`. Aset yang dipasang terus diaktifkan serta-merta dalam UI tanpa perlu pasang semula APK.
+  * **Semakan Dwi-Lapisan (`UpdateChecker.kt`, `UpdateDialog.kt`, `EditorViewModel.kt`):** Keutamaan pertama menyemak `versionCode` untuk Full APK; jika APK sudah terkini, menyemak `patchVersion` & `patchMinVersionCode` dalam `version.json` untuk menawarkan pemasangan `pck_patch`.
+  * **Template & Penapis Warna Dinamik:** `TemplatesTabPanel.kt` memaparkan senarai template gabungan terbina dalam + `pck_patch` (dengan lencana `PCK pN`), manakala `ColorTabPanel.kt` memaparkan bahagian `Pratetap Tambahan (PCK Patch)` apabila fail `color_presets.json` aktif.
+  * **Workflow GitHub Actions:** Menambah `.github/workflows/build-pck-patch.yml` untuk membungkus `patch_assets/` menjadi `klipsync_patch.pck`, menerbitkan GitHub Release `pck-patch-vN` (`make_latest: false`), dan mengemas kini medan `patch*` dalam `version.json`. Mengemas kini `build-apk.yml` supaya sentiasa mengekalkan medan `patch*` sedia ada setiap kali APK penuh dibina.
+  * **Pengecilan Saiz APK (R8/ProGuard):** Mengaktifkan `isMinifyEnabled = true` dan `isShrinkResources = true` pada `buildTypes.release` dalam `app/build.gradle.kts`, disertai peraturan keselamatan ProGuard dalam `app/proguard-rules.pro` untuk mengekalkan semua fungsi JNI Rust (`NativeCoreBridge`), kelas `model.**` & enum, anotasi `@Keep`, serta komponen `androidx.media3.**`.
+
+#### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
+
+> **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
+
+| Kategori Kemas Kini | Laluan Fail / Folder Terlibat | Cara Kemas Kini & Batasan |
+| :--- | :--- | :--- |
+| **BOLEH GUNA `pck_patch` KECIL** *(Saiz KB, tanpa install semula APK — jalankan workflow `Build KlipSync PCK Patch`)* | `patch_assets/templates.json`<br>`patch_assets/color_presets.json`<br>`version.json` *(medan `patchVersion`, `patchMinVersionCode`, `patchNotes`, `patchUrl`, `patchSha256`)*<br>`.github/workflows/build-pck-patch.yml` | Boleh tambah, ubah, atau susun semula pratetap **Template Video** (nama, penerangan, kategori, nisbah skrin, mod crop, tona warna, transisi, gerakan kamera, kelajuan) dan pratetap **Penapis Warna Tambahan** (gabungan `basePreset` + `brightness`, `contrast`, `saturation`). *(Syarat: Pengguna mesti sudah memasang sekurang-kurangnya 1 kali Full APK yang mengandungi `PckPatchManager`.)* |
+| **WAJIB FULL APK** *(Jalankan workflow `Build KlipSync Release APK` — pengguna perlu muat turun & install APK baharu)* | **UI & Skrin:** `app/src/main/java/com/muzrc/klipsync/ui/**` (`EditorScreen.kt`, `components/*`, `dialogs/*`, `tabs/*`, `theme/*`)<br>**Logik & Negeri:** `MainActivity.kt`, `viewmodel/EditorViewModel.kt`, `preview/PreviewPlayerController.kt`, `util/**` (`PckPatchManager.kt`, `UpdateChecker.kt`, `DraftStorageManager.kt`, dll.)<br>**Enjin Media:** `media/**` (`VideoExporter.kt`, `ColorMatrixBuilder.kt`, `BeatDetector.kt`, dll.)<br>**Model & Enum:** `model/**`<br>**Teras Natif Rust:** `app/src/main/rust/**`, `nativecore/NativeCoreBridge.kt`<br>**Konfigurasi & Sumber:** `app/src/main/AndroidManifest.xml`, `app/src/main/res/**`, `app/build.gradle.kts`, `app/proguard-rules.pro`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` | Sebarang perubahan susun atur UI/butang baharu, pembaikan *bug* Kotlin/Compose, penambahan medan enum baharu, perubahan logik eksport/pratonton, ubah suai kod Rust, perubahan kebenaran Android, atau kemas kini versi pustaka Gradle **wajib** dibina sebagai Full APK. |
+
 ---
 
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-* **Ujian & Pengesahan Kompilasi APK:** Ekstrak `KlipSync_ImageDurationButtons_v1.zip`, push ke GitHub melalui Termux, dan uji paparan serta fungsi butang `-` / `+` tempoh gambar pada peranti sebenar.
+1. **Push & Bina 1 Kali Full APK Asas:** Ekstrak `KlipSync_PckPatch_And_ApkOptimize_v1.zip`, push ke GitHub, dan jalankan workflow **Build KlipSync Release APK** di GitHub Actions supaya enjin `PckPatchManager` serta pengecilan R8/ProGuard masuk ke dalam APK telefon.
+2. **Ujian Pertama `pck_patch`:** Selepas Full APK baharu dipasang pada telefon, jalankan workflow **Build KlipSync PCK Patch** di GitHub Actions, kemudian tekan butang semak kemas kini dalam tab **Dev Log** di KlipSync untuk sahkan patch `p1` (2 template bonus + 4 pratetap warna tambahan) dimuat turun dan aktif serta-merta tanpa install APK.
 
 ### Dirancang & Dipersetujui
-* *(Belum ada fasa baharu yang ditetapkan — sedia untuk perancangan ciri seterusnya.)*
+* *(Sedia untuk penambahan ciri baharu atau pengembangan jenis aset `pck_patch` seterusnya seperti pek gaya sari kata/lirik JSON jika diperlukan kelak.)*

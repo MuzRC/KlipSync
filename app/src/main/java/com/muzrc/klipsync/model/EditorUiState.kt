@@ -1,5 +1,7 @@
 package com.muzrc.klipsync.model
 
+import com.muzrc.klipsync.util.PckPatchManager
+
 enum class EditorTab(val title: String) {
     CLIPS("Klip"),
     TEMPLATES("Template"),
@@ -35,7 +37,10 @@ data class EditorUiState(
     val exportState: ExportState = ExportState.Idle,
     val updateCheckState: UpdateCheckState = UpdateCheckState.Idle,
     val statusMessage: String? = null,
-    val activeTemplateId: String? = null
+    val activeTemplateId: String? = null,
+    val installedPatchVersion: Int = PckPatchManager.cachedPatchVersion,
+    val availableTemplates: List<VideoTemplate> = VideoTemplatePresets.allTemplates,
+    val patchColorPresets: List<PatchColorPreset> = PckPatchManager.cachedColorPresets
 ) {
     // ===== Pemilihan klip =====
 

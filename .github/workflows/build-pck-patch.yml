@@ -1,0 +1,172 @@
+name: Build KlipSync PCK Patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      patch_notes:
+        description: "Nota perubahan patch (kosongkan untuk guna log commit terkini)"
+        required: false
+        default: ""
+      min_version_code:
+        description: "Minimum versionCode APK yang menyokong patch ini (kosongkan untuk guna versi semasa)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-pck-patch:
+    name: Package & Publish PCK Patch
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 2. Sahkan JSON & Bungkus klipsync_patch.pck
+        env:
+          INPUT_PATCH_NOTES: ${{ github.event.inputs.patch_notes }}
+          INPUT_MIN_VER: ${{ github.event.inputs.min_version_code }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 - << 'EOF'
+          import datetime
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import zipfile
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          input_notes = os.environ.get("INPUT_PATCH_NOTES", "").strip()
+          input_min_ver = os.environ.get("INPUT_MIN_VER", "").strip()
+
+          version_data = {}
+          if os.path.exists("version.json"):
+              with open("version.json", "r", encoding="utf-8") as f:
+                  version_data = json.load(f)
+
+          current_patch_ver = int(version_data.get("patchVersion", 0))
+          next_patch_ver = current_patch_ver + 1
+
+          if input_min_ver.isdigit():
+              min_ver_code = int(input_min_ver)
+          else:
+              existing_min = int(version_data.get("patchMinVersionCode", 0))
+              min_ver_code = existing_min if existing_min > 0 else int(version_data.get("versionCode", 0))
+
+          if input_notes:
+              patch_notes = input_notes
+          else:
+              try:
+                  logs = subprocess.check_output(
+                      ["git", "log", "-5", "--pretty=format:- %s", "--", "patch_assets"]
+                  ).decode().strip()
+              except Exception:
+                  logs = ""
+              patch_notes = logs if logs else f"- Kemas kini pratetap Template & Penapis Warna (PCK Patch p{next_patch_ver})."
+
+          assets_dir = "patch_assets"
+          if not os.path.isdir(assets_dir):
+              raise SystemExit("ERROR: Folder patch_assets/ tidak dijumpai.")
+
+          os.makedirs("dist", exist_ok=True)
+          pck_path = os.path.join("dist", "klipsync_patch.pck")
+
+          manifest = {
+              "patchVersion": next_patch_ver,
+              "minAppVersionCode": min_ver_code,
+              "createdAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "notes": patch_notes
+          }
+
+          bundled_count = 0
+          with zipfile.ZipFile(pck_path, "w", zipfile.ZIP_DEFLATED) as zf:
+              zf.writestr("patch_manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+              for root, _, files in os.walk(assets_dir):
+                  for fname in sorted(files):
+                      full_path = os.path.join(root, fname)
+                      rel_path = os.path.relpath(full_path, assets_dir).replace("\\", "/")
+                      if fname.endswith(".json"):
+                          with open(full_path, "r", encoding="utf-8") as jf:
+                              json.load(jf)
+                      zf.write(full_path, rel_path)
+                      bundled_count += 1
+
+          if bundled_count == 0:
+              raise SystemExit("ERROR: Tiada fail aset ditemui dalam patch_assets/.")
+
+          sha256_hash = hashlib.sha256()
+          with open(pck_path, "rb") as pf:
+              for chunk in iter(lambda: pf.read(65536), b""):
+                  sha256_hash.update(chunk)
+          pck_sha256 = sha256_hash.hexdigest()
+
+          tag_name = f"pck-patch-v{next_patch_ver}"
+          patch_url = f"https://github.com/{repo}/releases/download/{tag_name}/klipsync_patch.pck"
+
+          version_data["patchVersion"] = next_patch_ver
+          version_data["patchMinVersionCode"] = min_ver_code
+          version_data["patchNotes"] = patch_notes
+          version_data["patchUrl"] = patch_url
+          version_data["patchSha256"] = pck_sha256
+
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(version_data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          with open("patch_release_notes.md", "w", encoding="utf-8") as f:
+              f.write(f"### KlipSync PCK Patch p{next_patch_ver}\n\n")
+              f.write(f"{patch_notes}\n\n")
+              f.write(f"- Minimum APK Build Code: `{min_ver_code}`\n")
+              f.write(f"- SHA-256: `{pck_sha256}`\n")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as ef:
+              ef.write(f"PATCH_VERSION={next_patch_ver}\n")
+              ef.write(f"PATCH_TAG={tag_name}\n")
+              ef.write(f"PCK_PATH={pck_path}\n")
+
+          print(f"Berjaya membungkus {pck_path} ({bundled_count} fail aset, SHA-256: {pck_sha256})")
+          EOF
+
+      - name: 3. Terbitkan GitHub Release untuk PCK Patch
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.PATCH_TAG }}
+          name: "KlipSync PCK Patch p${{ env.PATCH_VERSION }}"
+          body_path: patch_release_notes.md
+          files: ${{ env.PCK_PATH }}
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 4. Kemaskini version.json di GitHub
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: kemaskini version.json ke PCK Patch p${PATCH_VERSION} [skip ci]"
+            TARGET_BRANCH="${GITHUB_REF_NAME:-main}"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          else
+            echo "version.json tidak berubah, langkau commit."
+          fi
+
+      - name: 5. Simpan PCK ke Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KlipSync-PCK-Patch-p${{ env.PATCH_VERSION }}
+          path: ${{ env.PCK_PATH }}
+          retention-days: 14

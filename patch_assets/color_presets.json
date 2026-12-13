@@ -1,0 +1,36 @@
+{
+  "presets": [
+    {
+      "id": "senja_hangat",
+      "label": "Senja Hangat",
+      "basePreset": "CINEMATIC_WARM",
+      "brightness": 0.05,
+      "contrast": 1.1,
+      "saturation": 1.22
+    },
+    {
+      "id": "neon_malam",
+      "label": "Neon Malam",
+      "basePreset": "MOODY_DARK",
+      "brightness": -0.04,
+      "contrast": 1.22,
+      "saturation": 1.3
+    },
+    {
+      "id": "filem_pastel",
+      "label": "Filem Pastel",
+      "basePreset": "VINTAGE",
+      "brightness": 0.08,
+      "contrast": 0.94,
+      "saturation": 0.88
+    },
+    {
+      "id": "drama_dingin",
+      "label": "Drama Dingin",
+      "basePreset": "MOODY_DARK",
+      "brightness": -0.07,
+      "contrast": 1.16,
+      "saturation": 0.8
+    }
+  ]
+}

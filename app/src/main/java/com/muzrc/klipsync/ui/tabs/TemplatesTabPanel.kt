@@ -53,16 +53,18 @@ import com.muzrc.klipsync.model.VideoTemplatePresets
 fun TemplatesTabPanel(
     activeTemplateId: String?,
     hasClips: Boolean,
+    templates: List<VideoTemplate> = VideoTemplatePresets.allTemplates,
+    installedPatchVersion: Int = 0,
     onApplyTemplate: (VideoTemplate) -> Unit,
     onResetTemplate: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf(TemplateCategory.ALL) }
 
-    val filteredTemplates = remember(selectedCategory) {
+    val filteredTemplates = remember(selectedCategory, templates) {
         if (selectedCategory == TemplateCategory.ALL) {
-            VideoTemplatePresets.allTemplates
+            templates
         } else {
-            VideoTemplatePresets.allTemplates.filter { it.category == selectedCategory }
+            templates.filter { it.category == selectedCategory }
         }
     }
 
@@ -113,6 +115,21 @@ fun TemplatesTabPanel(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        if (installedPatchVersion > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "PCK p$installedPatchVersion",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
 
                     TextButton(

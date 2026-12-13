@@ -31,13 +31,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muzrc.klipsync.model.ColorFilterConfig
 import com.muzrc.klipsync.model.ColorFilterPreset
+import com.muzrc.klipsync.model.PatchColorPreset
 import java.util.Locale
+import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorTabPanel(
     colorConfig: ColorFilterConfig,
+    patchPresets: List<PatchColorPreset> = emptyList(),
     onPresetChange: (ColorFilterPreset) -> Unit,
+    onApplyPatchPreset: (PatchColorPreset) -> Unit = {},
     onBrightnessChange: (Float) -> Unit,
     onContrastChange: (Float) -> Unit,
     onSaturationChange: (Float) -> Unit,
@@ -114,6 +118,40 @@ fun ColorTabPanel(
                             label = { Text(preset.label, fontSize = 11.5.sp) },
                             modifier = Modifier.height(32.dp)
                         )
+                    }
+                }
+
+                if (patchPresets.isNotEmpty()) {
+                    Text(
+                        text = "Pratetap Tambahan (PCK Patch)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        patchPresets.forEach { patchPreset ->
+                            val isSelected = colorConfig.preset == patchPreset.basePreset &&
+                                abs(colorConfig.brightness - patchPreset.brightness) < 0.015f &&
+                                abs(colorConfig.contrast - patchPreset.contrast) < 0.015f &&
+                                abs(colorConfig.saturation - patchPreset.saturation) < 0.015f
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onApplyPatchPreset(patchPreset) },
+                                colors = chipColors,
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSelected,
+                                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary
+                                ),
+                                label = { Text(patchPreset.label, fontSize = 11.5.sp) },
+                                modifier = Modifier.height(32.dp)
+                            )
+                        }
                     }
                 }
 

@@ -1,0 +1,53 @@
+{
+  "replaceBuiltIn": false,
+  "templates": [
+    {
+      "id": "borneo_sunset_glow",
+      "name": "Senja Emas Borneo",
+      "subtitle": "Tona keemasan lembut dengan zoom masuk perlahan, sesuai untuk pemandangan petang dan kenangan santai.",
+      "category": "CINEMATIC",
+      "badgeText": "9:16 • PCK Patch",
+      "aspectRatio": "TIKTOK_9_16",
+      "cropScaleMode": "FILL_CROP",
+      "colorConfig": {
+        "preset": "CINEMATIC_WARM",
+        "brightness": 0.05,
+        "contrast": 1.1,
+        "saturation": 1.18
+      },
+      "transitionConfig": {
+        "joinMode": "OVERLAP",
+        "transitionType": "CROSSFADE",
+        "durationMs": 750,
+        "endBehavior": "FREEZE_FRAME"
+      },
+      "motionEffect": "ZOOM_IN",
+      "motionIntensity": 0.16,
+      "clipSpeed": 1.0
+    },
+    {
+      "id": "beat_flash_hype",
+      "name": "Rentak Beat Pantas",
+      "subtitle": "Gaya potongan rancak dengan warna menyerlah dan transisi slide pantas untuk video ikut rentak lagu.",
+      "category": "MONTAGE",
+      "badgeText": "9:16 • PCK Patch",
+      "aspectRatio": "TIKTOK_9_16",
+      "cropScaleMode": "FILL_CROP",
+      "colorConfig": {
+        "preset": "VIVID",
+        "brightness": 0.04,
+        "contrast": 1.16,
+        "saturation": 1.24
+      },
+      "transitionConfig": {
+        "joinMode": "OVERLAP",
+        "transitionType": "SLIDE_LEFT",
+        "durationMs": 350,
+        "endBehavior": "LOOP_TO_AUDIO"
+      },
+      "motionEffect": "ZOOM_IN",
+      "motionIntensity": 0.25,
+      "clipSpeed": 1.15
+    }
+  ]
+}

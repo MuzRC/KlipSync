@@ -53,7 +53,7 @@ jobs:
 
           try:
               last_tag = subprocess.check_output(
-                  ["git", "describe", "--tags", "--abbrev=0"],
+                  ["git", "describe", "--tags", "--match", "v*", "--abbrev=0"],
                   stderr=subprocess.DEVNULL
               ).decode().strip()
               raw_logs = subprocess.check_output(
@@ -254,7 +254,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 10. Kemaskini version.json di GitHub
+      - name: 10. Kemaskini version.json di GitHub (Kekalkan Data PCK Patch)
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
@@ -267,6 +267,14 @@ jobs:
           ver_code = int(os.environ["VERSION_CODE"])
           repo = os.environ["GITHUB_REPOSITORY"]
 
+          existing = {}
+          if os.path.exists("version.json"):
+              try:
+                  with open("version.json", "r", encoding="utf-8") as f:
+                      existing = json.load(f)
+              except Exception:
+                  existing = {}
+
           if os.path.exists("clean_notes.txt"):
               with open("clean_notes.txt", "r", encoding="utf-8") as f:
                   clean_notes = f.read().strip()
@@ -277,7 +285,12 @@ jobs:
               "latestVersion": app_ver,
               "versionCode": ver_code,
               "releaseNotes": clean_notes,
-              "downloadUrl": f"https://github.com/{repo}/releases/download/v{app_ver}/KlipSync-v{app_ver}-signed.apk"
+              "downloadUrl": f"https://github.com/{repo}/releases/download/v{app_ver}/KlipSync-v{app_ver}-signed.apk",
+              "patchVersion": int(existing.get("patchVersion", 0)),
+              "patchMinVersionCode": int(existing.get("patchMinVersionCode", 0)),
+              "patchNotes": existing.get("patchNotes", ""),
+              "patchUrl": existing.get("patchUrl", ""),
+              "patchSha256": existing.get("patchSha256", "")
           }
           with open("version.json", "w", encoding="utf-8") as f:
               json.dump(payload, f, indent=2, ensure_ascii=False)

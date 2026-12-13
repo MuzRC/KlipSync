@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import com.muzrc.klipsync.BuildConfig
+import com.muzrc.klipsync.model.PckPatchReleaseData
 import com.muzrc.klipsync.model.UpdateCheckState
 import com.muzrc.klipsync.model.UpdateReleaseData
 import java.io.File
@@ -33,7 +34,7 @@ object UpdateChecker {
         val localUri: String?
     )
 
-    suspend fun checkForUpdates(): UpdateCheckState = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdates(context: Context? = null): UpdateCheckState = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
             val url = URL(VERSION_JSON_URL)
@@ -64,8 +65,9 @@ object UpdateChecker {
                 "https://github.com/MuzRC/KlipSync/releases/latest"
             )
 
+            // 1. Keutamaan pertama: Kemas kini APK penuh jika kod/UI baharu tersedia
             if (remoteVersionCode > BuildConfig.VERSION_CODE) {
-                UpdateCheckState.UpdateAvailable(
+                return@withContext UpdateCheckState.UpdateAvailable(
                     UpdateReleaseData(
                         latestVersion = latestVersion,
                         versionCode = remoteVersionCode,
@@ -73,9 +75,41 @@ object UpdateChecker {
                         downloadUrl = downloadUrl
                     )
                 )
-            } else {
-                UpdateCheckState.UpToDate(currentVersion = BuildConfig.VERSION_NAME)
             }
+
+            // 2. Keutamaan kedua: Semak kemas kini kecil PCK Patch (Template & Warna)
+            val installedPatchVersion = if (context != null) {
+                PckPatchManager.getInstalledPatchVersion(context)
+            } else {
+                PckPatchManager.cachedPatchVersion
+            }
+
+            val remotePatchVersion = json.optInt("patchVersion", 0)
+            val patchMinVersionCode = json.optInt("patchMinVersionCode", 0)
+            val patchUrl = json.optString("patchUrl", "").trim()
+            val patchNotes = json.optString("patchNotes", "Kemas kini pratetap Template & Penapis Warna.")
+            val patchSha256 = json.optString("patchSha256", "").trim()
+
+            val patchRelease = PckPatchReleaseData(
+                patchVersion = remotePatchVersion,
+                currentPatchVersion = installedPatchVersion,
+                minAppVersionCode = patchMinVersionCode,
+                patchNotes = patchNotes,
+                patchUrl = patchUrl,
+                sha256 = patchSha256
+            )
+
+            if (remotePatchVersion > installedPatchVersion &&
+                patchRelease.hasValidUrl &&
+                BuildConfig.VERSION_CODE >= patchMinVersionCode
+            ) {
+                return@withContext UpdateCheckState.PatchAvailable(patchRelease)
+            }
+
+            UpdateCheckState.UpToDate(
+                currentVersion = BuildConfig.VERSION_NAME,
+                installedPatchVersion = installedPatchVersion
+            )
         } catch (e: SocketTimeoutException) {
             UpdateCheckState.Error(
                 message = "Sambungan ke pelayan kemas kini tamat masa. Sila cuba lagi.",
