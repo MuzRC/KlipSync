@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.7.8",
-  "versionCode": 178,
-  "releaseNotes": "- Anda kini boleh melaraskan tempoh transisi dan tahap gerakan kamera dengan lebih mudah menggunakan butang tambah dan tolak yang baharu.\n- Kemas kini aplikasi kepada versi 1.7.6 dengan pelbagai peningkatan prestasi.",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.7.8/KlipSync-v1.7.8-signed.apk",
+  "latestVersion": "1.8.0",
+  "versionCode": 180,
+  "releaseNotes": "- Aplikasi telah dikemas kini kepada versi 1.7.8 (Build 178) dengan pelbagai penambahbaikan prestasi dan kestabilan.",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.8.0/KlipSync-v1.8.0-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
