@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.7.0",
-  "versionCode": 170,
-  "releaseNotes": "- Add files via upload\n- chore: kemaskini version.json ke v1.6.8 (build 168) [skip ci]",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.7.0/KlipSync-v1.7.0-signed.apk",
+  "latestVersion": "1.7.6",
+  "versionCode": 176,
+  "releaseNotes": "- Kemas kini aplikasi kepada versi 1.7.4.\n- Saiz aplikasi kini lebih kecil dan ringan untuk dimuat turun serta dijimatkan ruang storan.\n- Proses muat turun kemas kini masa nyata (OTA) yang lebih lancar dan pantas.\n- Peningkatan prestasi keseluruhan aplikasi untuk pengalaman penggunaan yang lebih baik.",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.7.6/KlipSync-v1.7.6-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
