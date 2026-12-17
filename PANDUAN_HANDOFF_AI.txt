@@ -8,7 +8,7 @@
 │   └── workflows
 │       ├── build-apk.yml
 │       └── build-pck-patch.yml
-├── PANDUAN_HANDOFF_AI.md
+├── PANDUAN_HANDOFF_AI.txt
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
