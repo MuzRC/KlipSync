@@ -23,8 +23,10 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.muzrc.klipsync.model.AspectRatioPreset
+import com.muzrc.klipsync.model.CameraMotionEffect
 import com.muzrc.klipsync.model.CropScaleMode
 import com.muzrc.klipsync.model.EditorUiState
+import com.muzrc.klipsync.model.ExportErrorCode
 import com.muzrc.klipsync.model.ExportStage
 import com.muzrc.klipsync.model.ExportState
 import com.muzrc.klipsync.model.VideoClip
@@ -33,6 +35,7 @@ import com.muzrc.klipsync.util.ExportDebugLogger
 import com.muzrc.klipsync.util.GallerySaver
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,16 +52,15 @@ import kotlin.math.roundToInt
 @UnstableApi
 class VideoExporter(private val context: Context) {
 
+    private data class PreparedExportImage(
+        val uri: Uri,
+        val mimeType: String?
+    )
+
     fun exportProject(state: EditorUiState): Flow<ExportState> = channelFlow {
         ExportDebugLogger.init(context)
         ExportDebugLogger.log("EXPORT", "=== MULA EKSPORT BAHARU ===")
         ExportDebugLogger.log("EXPORT", ExportDebugLogger.deviceHeader())
-        ExportDebugLogger.log(
-            "CONFIG",
-            "Res=${state.exportConfig.resolution.name}, FPS=${state.exportConfig.frameRate.fps}, " +
-                "Ratio=${state.aspectRatio.name}, ScaleMode=${state.cropScaleMode.name}, " +
-                "RustCore=${NativeCoreBridge.isNativeLoaded}"
-        )
 
         cleanupTempExportFiles()
 
@@ -70,19 +72,51 @@ class VideoExporter(private val context: Context) {
             return@channelFlow
         }
 
+        val shortEdge = state.exportConfig.resolution.shortEdgePx
+        val fps = state.exportConfig.frameRate.fps
+        val isStaticImageOnlyProject = state.clips.all {
+            it.isImage && it.motionEffect == CameraMotionEffect.NONE
+        } && !state.transitionConfig.enableFreezeFrameZoom
+
+        val targetBitrate = state.exportConfig.resolveTargetVideoBitrateBps(
+            isStaticImageOnlyProject = isStaticImageOnlyProject
+        )
+        val preferLosslessImageInput = state.exportConfig.qualityProfile.preferLosslessImageInput ||
+            (isStaticImageOnlyProject && state.clips.size == 1)
+        val totalWatchdogTimeoutMs = computeTotalWatchdogTimeoutMs(
+            timelineDurationMs = state.finalTimelineDurationMs,
+            shortEdge = shortEdge,
+            fps = fps
+        )
+        val stallWatchdogTimeoutMs = 60_000L
+
+        ExportDebugLogger.log(
+            "CONFIG",
+            "Profile=${state.exportConfig.qualityProfile.name}, Res=${state.exportConfig.resolution.name}, " +
+                "FPS=$fps, TargetBitrate=${targetBitrate}bps, StaticOnly=$isStaticImageOnlyProject, " +
+                "LosslessImg=$preferLosslessImageInput, TimelineMs=${state.finalTimelineDurationMs}, " +
+                "WatchdogMs=$totalWatchdogTimeoutMs, Ratio=${state.aspectRatio.name}, " +
+                "ScaleMode=${state.cropScaleMode.name}, RustCore=${NativeCoreBridge.isNativeLoaded}"
+        )
+
         val tempOutputFile = File(
             context.cacheDir,
             "klipsync_export_${System.currentTimeMillis()}.mp4"
         )
 
         try {
-            val shortEdge = state.exportConfig.resolution.shortEdgePx
-            ExportDebugLogger.log("STEP", "Memampatkan gambar input via Rust/Native (shortEdge=$shortEdge)...")
+            val maxLongEdge = computeMaxImageLongEdge(shortEdge)
+            ExportDebugLogger.log(
+                "STEP",
+                "Menyediakan gambar input via Rust/Native (shortEdge=$shortEdge, maxLongEdge=$maxLongEdge, lossless=$preferLosslessImageInput)..."
+            )
             val preparedClips = prepareCompressedClipsForExport(
                 clips = state.clips,
                 targetShortEdge = shortEdge,
+                maxLongEdge = maxLongEdge,
                 aspectRatio = state.aspectRatio,
-                cropScaleMode = state.cropScaleMode
+                cropScaleMode = state.cropScaleMode,
+                preferLosslessPng = preferLosslessImageInput
             )
             val safeState = state.copy(clips = preparedClips)
 
@@ -125,7 +159,6 @@ class VideoExporter(private val context: Context) {
                 .experimentalSetForceAudioTrack(shouldForceAudioTrack)
                 .build()
 
-            val targetBitrate = computeTargetBitrate(shortEdge, state.exportConfig.frameRate.fps)
             val encoderFactory = DefaultEncoderFactory.Builder(context)
                 .setEnableFallback(true)
                 .setRequestedVideoEncoderSettings(
@@ -143,7 +176,10 @@ class VideoExporter(private val context: Context) {
                 DataSourceBitmapLoader(context)
             )
 
-            ExportDebugLogger.log("TRANSFORMER", "Memulakan Transformer.start()...")
+            ExportDebugLogger.log(
+                "TRANSFORMER",
+                "Memulakan Transformer.start() (bitrate=${targetBitrate}bps, timeout=${totalWatchdogTimeoutMs / 1000L}s)..."
+            )
             val exportSuccess = withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine<Result<Unit>> { continuation ->
                     var transformerRef: Transformer? = null
@@ -236,10 +272,10 @@ class VideoExporter(private val context: Context) {
                                     )
                                 }
 
-                                if ((now - lastProgressChangeRealtimeMs) > 45_000L) {
+                                if ((now - lastProgressChangeRealtimeMs) > stallWatchdogTimeoutMs) {
                                     ExportDebugLogger.logError(
                                         "WATCHDOG",
-                                        "Timeout > 45s pada $lastReportedPercent%, fileSize=$curSize"
+                                        "Timeout tiada kemajuan > ${stallWatchdogTimeoutMs / 1000L}s pada $lastReportedPercent%, fileSize=$curSize"
                                     )
                                     try {
                                         transformer.cancel()
@@ -249,7 +285,7 @@ class VideoExporter(private val context: Context) {
                                         continuation.resume(
                                             Result.failure(
                                                 IllegalStateException(
-                                                    "Pengekod video telefon terhenti (timeout). Cuba tukar resolusi ke 720p HD atau 24 FPS."
+                                                    "Pengekod video telefon terhenti (timeout). Cuba tukar profil ke WhatsApp Ringan 720p atau 24 FPS."
                                                 )
                                             )
                                         )
@@ -262,11 +298,11 @@ class VideoExporter(private val context: Context) {
                         }
 
                         startWatchdogJob = launch {
-                            delay(90_000L)
+                            delay(totalWatchdogTimeoutMs)
                             if (isActive && continuation.isActive) {
                                 ExportDebugLogger.logError(
                                     "WATCHDOG",
-                                    "Transformer.start() tidak selesai dalam 90s"
+                                    "Transformer.start() melebihi had dinamik ${totalWatchdogTimeoutMs / 1000L}s"
                                 )
                                 try {
                                     transformerRef?.cancel()
@@ -276,7 +312,7 @@ class VideoExporter(private val context: Context) {
                                     continuation.resume(
                                         Result.failure(
                                             IllegalStateException(
-                                                "Pengekod video telefon tidak memberi respons. Cuba resolusi lebih rendah."
+                                                "Eksport mengambil masa terlalu lama (> ${totalWatchdogTimeoutMs / 1000L}s). Cuba resolusi 720p HD atau 24 FPS."
                                             )
                                         )
                                     )
@@ -320,9 +356,13 @@ class VideoExporter(private val context: Context) {
                     displayName = "KlipSync_${System.currentTimeMillis()}.mp4"
                 )
                 if (savedUri != null) {
-                    ExportDebugLogger.log("EXPORT", "Berjaya disimpan ke Galeri: $savedUri")
                     val fileSizeBytes = tempOutputFile.length()
+                    val sizeMb = String.format(Locale.US, "%.2f", fileSizeBytes / (1024.0 * 1024.0))
                     val durationMs = state.finalTimelineDurationMs
+                    ExportDebugLogger.log(
+                        "EXPORT",
+                        "Berjaya disimpan ke Galeri: $savedUri (saiz=${sizeMb}MB, durasi=${durationMs}ms)"
+                    )
                     send(
                         ExportState.Success(
                             savedUriString = savedUri.toString(),
@@ -340,7 +380,12 @@ class VideoExporter(private val context: Context) {
             } else {
                 val err = exportSuccess.exceptionOrNull()
                 if (err is OutOfMemoryError || err?.cause is OutOfMemoryError) {
-                    send(ExportState.Error("Memori telefon tidak mencukupi untuk resolusi ini. Sila pilih 720p HD dan cuba semula."))
+                    send(
+                        ExportState.Error(
+                            message = "Memori telefon tidak mencukupi untuk resolusi ini. Sila pilih 720p HD dan cuba semula.",
+                            errorCode = ExportErrorCode.OOM
+                        )
+                    )
                 } else {
                     val targetErr = err?.cause ?: err
                     val msg = targetErr?.localizedMessage?.takeIf { it.isNotBlank() }
@@ -354,12 +399,28 @@ class VideoExporter(private val context: Context) {
                     } else {
                         ""
                     }
-                    send(ExportState.Error("Eksport gagal: $msg$location — semak tab Dev Log"))
+                    val code = when {
+                        msg.contains("timeout", ignoreCase = true) ||
+                            msg.contains("terlalu lama", ignoreCase = true) -> ExportErrorCode.TIMEOUT
+                        targetErr is ExportException -> ExportErrorCode.CODEC_UNSUPPORTED
+                        else -> ExportErrorCode.UNKNOWN
+                    }
+                    send(
+                        ExportState.Error(
+                            message = "Eksport gagal: $msg$location — semak tab Dev Log",
+                            errorCode = code
+                        )
+                    )
                 }
             }
         } catch (oom: OutOfMemoryError) {
             ExportDebugLogger.logError("OOM", "OutOfMemoryError semasa eksport", oom)
-            send(ExportState.Error("Memori telefon tidak mencukupi. Sila pilih resolusi 720p HD atau kurangkan bilangan gambar."))
+            send(
+                ExportState.Error(
+                    message = "Memori telefon tidak mencukupi. Sila pilih resolusi 720p HD atau kurangkan bilangan gambar.",
+                    errorCode = ExportErrorCode.OOM
+                )
+            )
         } catch (t: Throwable) {
             ExportDebugLogger.logError("FATAL", "Ralat luar jangka semasa eksport", t)
             val detail = t.localizedMessage ?: t.javaClass.simpleName
@@ -372,42 +433,50 @@ class VideoExporter(private val context: Context) {
         }
     }
 
-    private fun computeTargetBitrate(shortEdge: Int, fps: Int): Int {
-        val base = when {
-            shortEdge >= 1080 -> 5_500_000
-            shortEdge >= 720 -> 3_200_000
-            else -> 1_800_000
-        }
-        val fpsFactor = (fps.coerceIn(24, 60).toFloat() / 30f).coerceIn(0.8f, 1.8f)
-        return (base * fpsFactor).roundToInt()
+    private fun computeMaxImageLongEdge(targetShortEdge: Int): Int {
+        return if (targetShortEdge >= 1080) 1920 else 1280
+    }
+
+    private fun computeTotalWatchdogTimeoutMs(
+        timelineDurationMs: Long,
+        shortEdge: Int,
+        fps: Int
+    ): Long {
+        val safeTimelineMs = timelineDurationMs.coerceAtLeast(10_000L)
+        val resMultiplier = if (shortEdge >= 1080) 2.6 else 1.8
+        val fpsMultiplier = (fps.coerceIn(24, 60).toDouble() / 30.0).coerceIn(0.85, 1.8)
+        val computedMs = 90_000L + (safeTimelineMs * resMultiplier * fpsMultiplier).toLong()
+        return computedMs.coerceIn(120_000L, 1_500_000L)
     }
 
     private suspend fun prepareCompressedClipsForExport(
         clips: List<VideoClip>,
         targetShortEdge: Int,
+        maxLongEdge: Int,
         aspectRatio: AspectRatioPreset,
-        cropScaleMode: CropScaleMode
+        cropScaleMode: CropScaleMode,
+        preferLosslessPng: Boolean
     ): List<VideoClip> = withContext(Dispatchers.IO) {
-        val maxLongEdge = if (targetShortEdge >= 1080) 1440 else 1280
-        val cachedByUri = mutableMapOf<String, Uri>()
+        val cachedByUri = mutableMapOf<String, PreparedExportImage>()
 
         clips.map { clip ->
             if (!clip.isImage) {
                 clip
             } else {
                 val key = clip.uri.toString()
-                val safeUri = cachedByUri.getOrPut(key) {
+                val prepared = cachedByUri.getOrPut(key) {
                     compressImageToCacheFile(
                         uri = clip.uri,
                         maxLongEdge = maxLongEdge,
                         targetShortEdge = targetShortEdge,
                         aspectRatio = aspectRatio,
-                        cropScaleMode = cropScaleMode
-                    ) ?: clip.uri
+                        cropScaleMode = cropScaleMode,
+                        preferLosslessPng = preferLosslessPng
+                    ) ?: PreparedExportImage(uri = clip.uri, mimeType = clip.mimeType)
                 }
                 clip.copy(
-                    uri = safeUri,
-                    mimeType = MimeTypes.IMAGE_JPEG
+                    uri = prepared.uri,
+                    mimeType = prepared.mimeType
                 )
             }
         }
@@ -418,8 +487,9 @@ class VideoExporter(private val context: Context) {
         maxLongEdge: Int,
         targetShortEdge: Int,
         aspectRatio: AspectRatioPreset,
-        cropScaleMode: CropScaleMode
-    ): Uri? {
+        cropScaleMode: CropScaleMode,
+        preferLosslessPng: Boolean
+    ): PreparedExportImage? {
         return try {
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use { stream ->
@@ -519,10 +589,25 @@ class VideoExporter(private val context: Context) {
                 }
             }
 
-            val outFile = File(context.cacheDir, "export_img_${System.nanoTime()}.jpg")
-            FileOutputStream(outFile).use { out ->
-                finalBitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            val outFile: File
+            val resolvedMime: String
+            val formatLabel: String
+            if (preferLosslessPng) {
+                outFile = File(context.cacheDir, "export_img_${System.nanoTime()}.png")
+                FileOutputStream(outFile).use { out ->
+                    finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+                resolvedMime = MimeTypes.IMAGE_PNG
+                formatLabel = "PNG-Lossless"
+            } else {
+                outFile = File(context.cacheDir, "export_img_${System.nanoTime()}.jpg")
+                FileOutputStream(outFile).use { out ->
+                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 94, out)
+                }
+                resolvedMime = MimeTypes.IMAGE_JPEG
+                formatLabel = "JPEG-94"
             }
+
             val outW = finalBitmap.width
             val outH = finalBitmap.height
             finalBitmap.recycle()
@@ -530,13 +615,16 @@ class VideoExporter(private val context: Context) {
             val engineTag = if (NativeCoreBridge.isNativeLoaded) "Rust" else "Kotlin"
             ExportDebugLogger.log(
                 "COMPRESS[$engineTag]",
-                "Gambar: ${rawW}x${rawH} -> ${outW}x${outH} (mode=${cropScaleMode.name})"
+                "Gambar: ${rawW}x${rawH} -> ${outW}x${outH} ($formatLabel, mode=${cropScaleMode.name})"
             )
 
-            FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                outFile
+            PreparedExportImage(
+                uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    outFile
+                ),
+                mimeType = resolvedMime
             )
         } catch (t: Throwable) {
             ExportDebugLogger.logError("COMPRESS", "Gagal memampatkan gambar $uri", t)
@@ -548,7 +636,8 @@ class VideoExporter(private val context: Context) {
         try {
             context.cacheDir.listFiles()?.forEach { file ->
                 if ((file.name.startsWith("freeze_frame_") && file.name.endsWith(".png")) ||
-                    (file.name.startsWith("export_img_") && file.name.endsWith(".jpg")) ||
+                    (file.name.startsWith("export_img_") &&
+                        (file.name.endsWith(".jpg") || file.name.endsWith(".png"))) ||
                     (file.name.startsWith("klipsync_export_") && file.name.endsWith(".mp4"))
                 ) {
                     file.delete()

@@ -206,6 +206,17 @@
   * **Pintasan di Tab Audio (`AudioTabPanel.kt`):** Menambah kad **Pintasan Gambar + Audio 9:16 Statik** di bawah maklumat audio yang memaparkan status aktif dan panjang audio berkesan.
   * **Ketepatan Pratonton Mod FIT (`LivePreviewCanvas.kt`, `EditorScreen.kt`):** Menyambungkan semua negeri & *callback* Fasa 2 (termasuk pengiraan `isStatic916Ready`), serta membetulkan `LivePreviewCanvas.kt` supaya menghormati `CropScaleMode.FIT` (`ContentScale.Fit` / `RESIZE_MODE_FIT`) sama seperti `CropEffectBuilder.kt`.
 
+### [2026-12-22] Fasa 3: Mampatan Pintar WhatsApp, Ketajaman 9:16 & Watchdog Dinamik
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/model/ExportConfig.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
+  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
+* **Butiran:**
+  * **Profil Mampatan WhatsApp & Kiraan Bitrate (`ExportConfig.kt`):** Menambah enum `ExportQualityProfile` (`STANDARD`, `WHATSAPP_STATIC_1080P` pada `1.2 Mbps / 24 FPS`, dan `WHATSAPP_COMPACT_720P` pada `750 kbps / 24 FPS`), medan `qualityProfile` pada `ExportConfig`, serta fungsi `resolveTargetVideoBitrateBps(isStaticImageOnlyProject)` (menghormati `customBitrateBps` dahulu, diikuti profil WhatsApp, dan bitrate automatik lebih rendah untuk projek gambar statik sahaja) serta `estimateFileSizeBytes(...)` untuk paparan anggaran saiz di Fasa 4.
+  * **Ketajaman 9:16 Native & Sumber Tanpa Mampatan Rosak (`VideoExporter.kt`):** Menaikkan `maxLongEdge` bagi eksport 1080p daripada `1440` kepada `1920` supaya gambar/infografik menegak 9:16 kekal pada resolusi natif `1080x1920` tanpa pengecilan paksa. Menyimpan gambar input sementara dalam format **PNG tanpa hilang (*lossless*)** bagi profil WhatsApp / imej tunggal statik (atau **JPEG 94** bagi mod standard, dinaikkan daripada 85) supaya tulisan kekal tajam, membetulkan penetapan `mimeType` jika *fallback* berlaku, dan mengemas kini pembersihan fail sementara untuk `.png`.
+  * **Watchdog Dinamik Untuk Audio Panjang (`VideoExporter.kt`):** Menggantikan had masa tetap 90 saat dengan `computeTotalWatchdogTimeoutMs` yang dikira mengikut panjang garis masa, resolusi, dan FPS (julat 120 saat hingga 25 minit), serta melonggarkan had semakan pegun (*stall*) kepada 60 saat supaya eksport audio 2–5 minit tidak terputus awal. Menambah log terperinci profil, bitrate, dan saiz akhir MB pada `ExportDebugLogger`.
+  * **Automasi Pintasan 9:16 (`EditorViewModel.kt`):** Menambah `setExportQualityProfile(profile)` dan mengemas kini `applyStaticImageAudio916Preset()` supaya automatik memilih `WHATSAPP_STATIC_1080P` (`1080p`, `24 FPS`) apabila projek berada pada profil `STANDARD`.
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 > **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
@@ -220,8 +231,7 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Fasa 2 (`[build-apk]`):** Ekstrak `KlipSync_Fasa2_Static916Shortcut_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji pintasan **9:16 Gambar + Audio Statik** (tab Klip & tab Audio), *slider* tempoh gambar > 30 saat, togol **Statik / Slow Zoom**, mod **FIT**, serta pastikan klip video tidak terpotong.
+1. **Push & Bina Fasa 3 (`[build-apk]`):** Ekstrak `KlipSync_Fasa3_WhatsAppCompression_v2.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji eksport 1 gambar infografik 9:16 + audio 1–2 minit selepas menekan pintasan 9:16 statik; sahkan saiz MP4 lebih kecil, tulisan tajam `1080x1920`, dan log `CONFIG` di tab Dev Log memaparkan profil `WHATSAPP_STATIC_1080P` serta had watchdog dinamik.
 
 ### Dirancang & Dipersetujui
-1. **Fasa 3 — Mampatan Pintar WhatsApp, Ketajaman 9:16 & Watchdog Dinamik:** Tambah profil mampatan WhatsApp pada `ExportConfig.kt`, aktifkan `customBitrateBps` dalam `VideoExporter.kt`, naikkan `maxLongEdge` 1080p menegak ke `1920` (kualiti JPEG/PNG lebih tajam), dan jadikan `startWatchdogJob` dinamik mengikut durasi projek. *(Fail sasaran sudah diterima: `ExportConfig.kt`, `VideoExporter.kt`, `CropEffectBuilder.kt`, `app/build.gradle.kts`.)*
-2. **Fasa 4 — Pilihan Pratetap dalam Dialog Eksport & Ujian WhatsApp Sebenar:** Tambah pilihan profil mampatan WhatsApp dan anggaran saiz fail (MB) dalam `ExportDialog.kt`, diikuti ujian sebenar hantar ke chat/Status WhatsApp di Android 13 (RMX3491).
+1. **Fasa 4 — Pilihan Pratetap dalam Dialog Eksport & Ujian WhatsApp Sebenar:** Tambah cip pilihan profil mampatan (`Standard`, `WhatsApp Tajam 1080p`, `WhatsApp Ringan 720p`) dan anggaran kasar saiz fail (MB) dalam `ExportDialog.kt` (disambung melalui `EditorScreen.kt`), diikuti ujian sebenar hantar ke chat dan Status WhatsApp di Android 13 (RMX3491).

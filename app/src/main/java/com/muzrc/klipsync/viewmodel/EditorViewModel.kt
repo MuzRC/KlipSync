@@ -20,6 +20,7 @@ import com.muzrc.klipsync.model.CropScaleMode
 import com.muzrc.klipsync.model.EditorTab
 import com.muzrc.klipsync.model.EditorUiState
 import com.muzrc.klipsync.model.ExportFrameRate
+import com.muzrc.klipsync.model.ExportQualityProfile
 import com.muzrc.klipsync.model.ExportResolution
 import com.muzrc.klipsync.model.ExportState
 import com.muzrc.klipsync.model.JoinMode
@@ -560,6 +561,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
 
+            val nextExportConfig = if (state.exportConfig.qualityProfile == ExportQualityProfile.STANDARD) {
+                state.exportConfig.copy(
+                    resolution = ExportResolution.FHD_1080P,
+                    frameRate = ExportFrameRate.FPS_24,
+                    customBitrateBps = null,
+                    qualityProfile = ExportQualityProfile.WHATSAPP_STATIC_1080P
+                )
+            } else {
+                state.exportConfig
+            }
+
             state.copy(
                 clips = updatedClips,
                 aspectRatio = AspectRatioPreset.TIKTOK_9_16,
@@ -567,6 +579,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     endBehavior = VideoEndBehavior.FREEZE_FRAME,
                     enableFreezeFrameZoom = false
                 ),
+                exportConfig = nextExportConfig,
                 activeTemplateId = null,
                 currentPositionMs = 0L
             )
@@ -1248,6 +1261,20 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // --- Eksport Video ---
+    fun setExportQualityProfile(profile: ExportQualityProfile) {
+        _uiState.update { state ->
+            val current = state.exportConfig
+            state.copy(
+                exportConfig = current.copy(
+                    resolution = profile.recommendedResolution ?: current.resolution,
+                    frameRate = profile.recommendedFrameRate ?: current.frameRate,
+                    customBitrateBps = null,
+                    qualityProfile = profile
+                )
+            )
+        }
+    }
+
     fun setExportResolution(resolution: ExportResolution) {
         _uiState.update { state ->
             state.copy(exportConfig = state.exportConfig.copy(resolution = resolution))
