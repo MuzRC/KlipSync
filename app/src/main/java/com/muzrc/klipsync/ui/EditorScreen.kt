@@ -640,11 +640,18 @@ fun EditorScreen(viewModel: EditorViewModel) {
         )
     }
 
+    val isStaticImageOnlyProject = state.clips.isNotEmpty() &&
+        state.clips.all { it.isImage && it.motionEffect == CameraMotionEffect.NONE } &&
+        !state.transitionConfig.enableFreezeFrameZoom
+
     if (showExportDialog || state.exportState !is ExportState.Idle) {
         ExportDialog(
             exportConfig = state.exportConfig,
             exportState = state.exportState,
             finalDurationMs = state.finalTimelineDurationMs,
+            hasAudio = state.hasAudioContent,
+            isStaticImageOnlyProject = isStaticImageOnlyProject,
+            onQualityProfileChange = { viewModel.setExportQualityProfile(it) },
             onResolutionChange = { viewModel.setExportResolution(it) },
             onFrameRateChange = { viewModel.setExportFrameRate(it) },
             onStartExport = { viewModel.startExport() },

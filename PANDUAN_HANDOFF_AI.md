@@ -217,6 +217,15 @@
   * **Watchdog Dinamik Untuk Audio Panjang (`VideoExporter.kt`):** Menggantikan had masa tetap 90 saat dengan `computeTotalWatchdogTimeoutMs` yang dikira mengikut panjang garis masa, resolusi, dan FPS (julat 120 saat hingga 25 minit), serta melonggarkan had semakan pegun (*stall*) kepada 60 saat supaya eksport audio 2–5 minit tidak terputus awal. Menambah log terperinci profil, bitrate, dan saiz akhir MB pada `ExportDebugLogger`.
   * **Automasi Pintasan 9:16 (`EditorViewModel.kt`):** Menambah `setExportQualityProfile(profile)` dan mengemas kini `applyStaticImageAudio916Preset()` supaya automatik memilih `WHATSAPP_STATIC_1080P` (`1080p`, `24 FPS`) apabila projek berada pada profil `STANDARD`.
 
+### [2026-12-22] Fasa 4: Pilihan Pratetap Mampatan & WhatsApp Dalam Dialog Eksport
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/ui/dialogs/ExportDialog.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
+* **Butiran:**
+  * **Pilihan Profil Mampatan & Anggaran Saiz (`ExportDialog.kt`):** Menambah cip pilihan **Profil Mampatan & WhatsApp** (`Standard`, `WhatsApp Tajam 1080p`, `WhatsApp Ringan 720p`) berserta penerangan ringkas, kad ringkasan durasi + anggaran saiz fail (MB) dan sasaran bitrate (`estimateFileSizeBytes` & `resolveTargetVideoBitrateBps`), nota khas untuk projek gambar statik, serta susun atur boleh tatal (`verticalScroll`) supaya kemas pada skrin telefon.
+  * **Butang Kongsi Terus ke WhatsApp (`ExportDialog.kt`):** Menambah butang **Kongsi ke WhatsApp** selepas eksport berjaya (cuba `com.whatsapp`, *fallback* ke `com.whatsapp.w4b`, dan seterusnya pemilih kongsi sistem Android jika tiada) di samping butang **Kongsi Aplikasi Lain**, dengan paparan saiz akhir tepat kepada dua titik perpuluhan (`%.2f MB`).
+  * **Sambungan Negeri & Callback (`EditorScreen.kt`):** Mengira `isStaticImageOnlyProject` selari dengan `VideoExporter.kt` dan menyalurkan `hasAudio`, `isStaticImageOnlyProject`, serta `onQualityProfileChange` ke `ExportDialog`.
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 > **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
@@ -231,7 +240,9 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Fasa 3 (`[build-apk]`):** Ekstrak `KlipSync_Fasa3_WhatsAppCompression_v2.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji eksport 1 gambar infografik 9:16 + audio 1–2 minit selepas menekan pintasan 9:16 statik; sahkan saiz MP4 lebih kecil, tulisan tajam `1080x1920`, dan log `CONFIG` di tab Dev Log memaparkan profil `WHATSAPP_STATIC_1080P` serta had watchdog dinamik.
+1. **Push & Bina Fasa 4 (`[build-apk]`):** Ekstrak `KlipSync_Fasa4_ExportDialogPresets_v2.zip` (selepas Fasa 1–3 diekstrak), push ke GitHub melalui Termux dengan tag `[build-apk]`, dan jalankan ujian akhir pada peranti Android 13 (RMX3491):
+   * Sahkan pemilihan profil `Standard`, `WhatsApp Tajam 1080p`, dan `WhatsApp Ringan 720p` mengemas kini resolusi, FPS, dan anggaran saiz MB di `ExportDialog`.
+   * Uji eksport 1 gambar infografik 9:16 + audio 1–2 minit dan tekan **Kongsi ke WhatsApp** (chat & Status); sahkan teks kekal tajam, saiz fail ringan, audio berjalan penuh hingga habis, dan klip video biasa tidak dipotong.
 
 ### Dirancang & Dipersetujui
-1. **Fasa 4 — Pilihan Pratetap dalam Dialog Eksport & Ujian WhatsApp Sebenar:** Tambah cip pilihan profil mampatan (`Standard`, `WhatsApp Tajam 1080p`, `WhatsApp Ringan 720p`) dan anggaran kasar saiz fail (MB) dalam `ExportDialog.kt` (disambung melalui `EditorScreen.kt`), diikuti ujian sebenar hantar ke chat dan Status WhatsApp di Android 13 (RMX3491).
+* *(Semua 4 fasa ciri Gambar Statik + Audio 9:16 & Mampatan WhatsApp telah siap dibina. Sedia untuk pelarasan halus bitrate selepas ujian WhatsApp sebenar atau ciri baharu seterusnya.)*
