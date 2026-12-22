@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.8.6",
-  "versionCode": 186,
-  "releaseNotes": "- Menambah baik tetapan tempoh masa penuh tanpa sekatan dan paparan skrin yang lebih selesa.\n- Kemas kini aplikasi kepada versi terkini (v1.8.0).",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.8.6/KlipSync-v1.8.6-signed.apk",
+  "latestVersion": "1.8.8",
+  "versionCode": 188,
+  "releaseNotes": "- Sokongan untuk format gambar dan audio statik menegak (9:16).\n- Tambahan butang togol zum pada paparan media.\n- Pembuangan dihad masa 30 saat pada bar gelangsar (slider).",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.8.8/KlipSync-v1.8.8-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
