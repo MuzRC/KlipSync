@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.9.0",
-  "versionCode": 190,
-  "releaseNotes": "- WhatsApp kini boleh hantar gambar dan video dengan lebih lancar dan pantas tanpa menjejaskan kualiti.\n- Pap",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.9.0/KlipSync-v1.9.0-signed.apk",
+  "latestVersion": "1.9.2",
+  "versionCode": 192,
+  "releaseNotes": "- Anda kini boleh memilih tetapan mampatan yang sesuai sebelum berkongsi fail melalui WhatsApp.\n- Paparan anggaran saiz fail dalam bentuk MB kini disertakan untuk memudahkan anda menyemak saiz sebelum dihantar.\n- Anda boleh terus berkongsi fail ke WhatsApp dengan lebih pantas dan lancar.\n- Kemas kini aplikasi kepada versi terkini (v1.9.0) dengan pelbagai penambahbaikan prestasi.",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.9.2/KlipSync-v1.9.2-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
