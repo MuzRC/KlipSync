@@ -4,7 +4,6 @@ package com.muzrc.klipsync.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.MediaCodecInfo
 import android.net.Uri
 import android.os.SystemClock
 import androidx.core.content.FileProvider
@@ -79,12 +78,6 @@ class VideoExporter(private val context: Context) {
         } && !state.transitionConfig.enableFreezeFrameZoom
         val effectiveFps = state.exportConfig.resolveEffectiveFrameRate(isStaticImageOnlyProject)
         val iFrameIntervalSec = state.exportConfig.resolveIFrameIntervalSeconds(isStaticImageOnlyProject)
-        val useCbrMode = state.exportConfig.shouldUseCbrBitrateMode(isStaticImageOnlyProject)
-        val bitrateMode = if (useCbrMode) {
-            MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
-        } else {
-            MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
-        }
 
         val targetBitrate = state.exportConfig.resolveTargetVideoBitrateBps(
             isStaticImageOnlyProject = isStaticImageOnlyProject
@@ -102,7 +95,7 @@ class VideoExporter(private val context: Context) {
             "CONFIG",
             "Profile=${state.exportConfig.qualityProfile.name}, Res=${state.exportConfig.resolution.name}, " +
                 "ReqFPS=${state.exportConfig.frameRate.fps}, EffFPS=$effectiveFps, " +
-                "TargetBitrate=${targetBitrate}bps, Mode=${if (useCbrMode) "CBR" else "VBR"}, " +
+                "TargetBitrate=${targetBitrate}bps, Mode=VBR, " +
                 "IFrameSec=$iFrameIntervalSec, StaticOnly=$isStaticImageOnlyProject, " +
                 "LosslessImg=$preferLosslessImageInput, TimelineMs=${state.finalTimelineDurationMs}, " +
                 "WatchdogMs=$totalWatchdogTimeoutMs, Ratio=${state.aspectRatio.name}, " +
@@ -171,7 +164,6 @@ class VideoExporter(private val context: Context) {
 
             val videoEncoderSettings = VideoEncoderSettings.Builder()
                 .setBitrate(targetBitrate)
-                .setBitrateMode(bitrateMode)
                 .setiFrameIntervalSeconds(iFrameIntervalSec)
                 .build()
 

@@ -36,7 +36,7 @@ enum class ExportQualityProfile(
     ),
     WHATSAPP_STATIC_1080P(
         label = "WhatsApp Tajam 1080p",
-        shortDescription = "9:16 gambar statik & teks jelas (1080p, CBR mampat ~400 kbps)",
+        shortDescription = "9:16 gambar statik & teks jelas (1080p, keyframe 10s, VBR ~400 kbps)",
         recommendedResolution = ExportResolution.FHD_1080P,
         recommendedFrameRate = ExportFrameRate.FPS_24,
         targetVideoBitrateBps = 1_500_000,
@@ -45,7 +45,7 @@ enum class ExportQualityProfile(
     ),
     WHATSAPP_COMPACT_720P(
         label = "WhatsApp Ringan 720p",
-        shortDescription = "Saiz fail paling kecil untuk WhatsApp (720p, CBR mampat ~250 kbps)",
+        shortDescription = "Saiz fail paling kecil untuk WhatsApp (720p, keyframe 10s, VBR ~250 kbps)",
         recommendedResolution = ExportResolution.HD_720P,
         recommendedFrameRate = ExportFrameRate.FPS_24,
         targetVideoBitrateBps = 900_000,
@@ -80,9 +80,12 @@ data class ExportConfig(
         return if (isStaticImageOnlyProject) 10f else 1f
     }
 
-    /** Guna mod CBR pada profil WhatsApp supaya pengekod perkakasan mematuhi sasaran bitrate. */
+    /**
+     * Kekalkan mod VBR lalai pada semua profil supaya pengekod perkakasan Android
+     * (contoh realme RMX3491) tidak menolak format dengan ralat Media3 code=4003.
+     */
     fun shouldUseCbrBitrateMode(isStaticImageOnlyProject: Boolean = false): Boolean {
-        return qualityProfile != ExportQualityProfile.STANDARD
+        return false
     }
 
     /** Kiraan bitrate video sasaran (bps) untuk pengekod dan anggaran saiz. */

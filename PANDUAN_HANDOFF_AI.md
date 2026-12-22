@@ -237,6 +237,15 @@
   * **Selang Keyframe 10 Saat, CBR & 10 FPS Statik (`ExportConfig.kt`, `VideoSequenceBuilder.kt`, `VideoExporter.kt`):** Menambah `resolveIFrameIntervalSeconds` (`10f` untuk projek gambar statik sahaja, `1f` untuk video biasa), `shouldUseCbrBitrateMode` (memaksa `BITRATE_MODE_CBR` bagi profil WhatsApp melalui `VideoEncoderSettings.Builder`), `resolveEffectiveFrameRate` (`10 FPS` khas untuk gambar statik profil WhatsApp; klip video biasa kekal `24/30/60 FPS`), serta menurunkan sasaran bitrate statik (`400 kbps` bagi `WhatsApp Tajam 1080p` dan `250 kbps` bagi `WhatsApp Ringan 720p`) tanpa mengubah tetapan video bergerak.
   * **Diagnostik Pengekod & Paparan Dialog (`VideoExporter.kt`, `ExportDialog.kt`):** Menambah log `dim`, `frames`, `avgVidBps`, `avgAudBps`, `vidEnc`, dan `audEnc` daripada `ExportResult` ke Dev Log, serta mengemas kini kad ringkasan `ExportDialog.kt` untuk memaparkan mod (`CBR`/`VBR`), FPS efektif, dan selang *keyframe*.
 
+### [2026-12-22] Pembaikan Ralat Media3 `code=4003` (Kembali ke VBR, Kekal Keyframe 10s & 10 FPS Statik)
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/model/ExportConfig.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
+* **Butiran:**
+  * **Punca Dikesan (Dev Log RMX3491):** Tetapan `BITRATE_MODE_CBR` menyebabkan `DefaultEncoderFactory` menapis keluar semua pengekod H.264 peranti (`name=null`) dan gagal dengan `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED (code=4003)`.
+  * **Buang Paksaan CBR (`ExportConfig.kt`, `VideoExporter.kt`):** Membuang `.setBitrateMode(...)` daripada `VideoEncoderSettings.Builder` (kembali ke lalai VBR Media3 yang serasi dengan RMX3491) dan menetapkan `shouldUseCbrBitrateMode` kepada `false` (supaya paparan `ExportDialog.kt` automatik menunjukkan `VBR`).
+  * **Kekal Pengoptimuman Gambar Statik & Diagnostik:** Mengekalkan selang *keyframe* `10s` (`setiFrameIntervalSeconds(10f)`), `10 FPS` khas untuk gambar statik profil WhatsApp, bitrate rendah (`400 kbps` 1080p / `250 kbps` 720p), serta log `onCompleted!` (`dim`, `frames`, `avgVidBps`, `avgAudBps`, `vidEnc`, `audEnc`).
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 > **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
@@ -251,7 +260,7 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Uji Pembaikan Mampatan WhatsApp (`[build-apk]`):** Ekstrak `KlipSync_FixWhatsAppCompression_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji semula eksport gambar infografik 9:16 + audio 53.7 saat dengan profil `WhatsApp Tajam 1080p` dan `WhatsApp Ringan 720p`; sahkan saiz turun mendadak (~2–4 MB) serta semak baris `onCompleted!` (`avgVidBps`, `vidEnc`, `frames`) di tab Dev Log.
+1. **Push & Uji Pembaikan `code=4003` (`[build-apk]`):** Ekstrak `KlipSync_FixWhatsAppCompression_v3.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji eksport gambar infografik 9:16 + audio 53.7 saat menggunakan `WhatsApp Tajam 1080p` dan `WhatsApp Ringan 720p`; sahkan eksport berjaya tanpa ralat `4003`, semak saiz akhir MB, dan semak baris `onCompleted!` (`vidEnc`, `avgVidBps`, `avgAudBps`, `frames`) di tab Dev Log.
 
 ### Dirancang & Dipersetujui
-* *(Sedia untuk pelarasan lanjut jika perlu berdasarkan angka `avgVidBps` & `vidEnc` pada RMX3491 selepas ujian ini.)*
+* *(Sedia untuk pelarasan lanjut berdasarkan angka sebenar `vidEnc`, `avgVidBps`, dan saiz fail selepas ujian ini.)*
