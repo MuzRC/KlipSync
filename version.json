@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.9.4",
-  "versionCode": 194,
-  "releaseNotes": "- Kualiti pemampatan video WhatsApp telah dipertingkatkan agar lebih lancar dan stabil.\n- Aplikasi dikemas kini kepada versi terkini (v1.9.2) dengan pelbagai peningkatan prestasi.",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.9.4/KlipSync-v1.9.4-signed.apk",
+  "latestVersion": "1.9.6",
+  "versionCode": 196,
+  "releaseNotes": "- Baiki ralat Media3 4003: kembali ke VBR, kekalkan keyframe 10s dan 10 FPS gambar statik\n- chore: kemaskini version.json ke v1.9.4 (build 194)",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.9.6/KlipSync-v1.9.6-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
