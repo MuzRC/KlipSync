@@ -56,6 +56,11 @@ import kotlinx.coroutines.launch
 @OptIn(UnstableApi::class)
 class EditorViewModel(application: Application) : AndroidViewModel(application) {
 
+    companion object {
+        const val MIN_IMAGE_DURATION_MS = 1_000L
+        const val MAX_IMAGE_DURATION_MS = 1_800_000L // 30 minit
+    }
+
     private val appContext = application.applicationContext
     private val metadataReader = MediaMetadataReader(appContext)
     private val videoExporter = VideoExporter(appContext)
@@ -487,7 +492,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             continuousKey = "img_dur_$clipId",
             syncPreview = true
         ) { state ->
-            val safeDur = durationMs.coerceIn(1000L, 60000L)
+            val safeDur = durationMs.coerceIn(MIN_IMAGE_DURATION_MS, MAX_IMAGE_DURATION_MS)
             val updatedClips = state.clips.map { clip ->
                 if (clip.id == clipId && clip.isImage) {
                     clip.copy(
@@ -717,6 +722,16 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 state.transitionConfig.copy(endBehavior = behavior)
             }
             state.copy(transitionConfig = nextTransition)
+        }
+    }
+
+    fun setFreezeFrameZoomEnabled(enabled: Boolean) {
+        updateProjectState(syncPreview = false) { state ->
+            state.copy(
+                transitionConfig = state.transitionConfig.copy(
+                    enableFreezeFrameZoom = enabled
+                )
+            )
         }
     }
 

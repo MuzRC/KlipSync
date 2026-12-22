@@ -558,7 +558,10 @@ class PreviewPlayerController(context: Context) {
     }
 
     fun currentTimelinePositionMs(): Long {
-        if (audioConfig.uri != null && audioConfig.effectiveAudioDurationMs > 0L) {
+        if (audioConfig.uri != null &&
+            audioConfig.effectiveAudioDurationMs > 0L &&
+            audioPlayer.playbackState != Player.STATE_ENDED
+        ) {
             val audioPos = audioPlayer.currentPosition.coerceAtLeast(0L)
             if (audioPos < audioConfig.effectiveAudioDurationMs - 50L) {
                 return audioPos

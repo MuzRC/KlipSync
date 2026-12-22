@@ -76,6 +76,7 @@ fun LivePreviewCanvas(
     totalVideoDurationMs: Long,
     freezeFrameExtensionMs: Long,
     isInFreezeFrameZone: Boolean,
+    enableFreezeFrameZoom: Boolean = false,
     transitionVisual: PreviewTransitionVisual = PreviewTransitionVisual(),
     motionVisual: PreviewClipMotionVisual = PreviewClipMotionVisual(),
     isFullscreen: Boolean = false,
@@ -193,7 +194,7 @@ fun LivePreviewCanvas(
             return@BoxWithConstraints
         }
 
-        val freezeZoomScale = if (isInFreezeFrameZone && freezeFrameExtensionMs > 0L) {
+        val freezeZoomScale = if (enableFreezeFrameZoom && isInFreezeFrameZone && freezeFrameExtensionMs > 0L) {
             val elapsed = (currentPositionMs - totalVideoDurationMs).coerceAtLeast(0L)
             val progress = (elapsed.toFloat() / freezeFrameExtensionMs.toFloat()).coerceIn(0f, 1f)
             1.0f + (0.12f * progress)
@@ -329,7 +330,7 @@ fun LivePreviewCanvas(
 
             if (isInFreezeFrameZone) {
                 Text(
-                    text = "SLOW ZOOM",
+                    text = if (enableFreezeFrameZoom) "SLOW ZOOM" else "STATIK",
                     color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,

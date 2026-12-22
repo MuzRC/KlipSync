@@ -136,6 +136,7 @@ object DraftStorageManager {
                 put("transitionType", state.transitionConfig.transitionType.name)
                 put("durationMs", state.transitionConfig.durationMs)
                 put("endBehavior", state.transitionConfig.endBehavior.name)
+                put("enableFreezeFrameZoom", state.transitionConfig.enableFreezeFrameZoom)
             })
 
             put("color", JSONObject().apply {
@@ -272,7 +273,8 @@ object DraftStorageManager {
                 joinMode = enumOrDefault(transJson.optString("joinMode"), JoinMode.SEQUENTIAL),
                 transitionType = enumOrDefault(transJson.optString("transitionType"), TransitionType.NONE),
                 durationMs = transJson.optLong("durationMs", 800L).coerceIn(0L, 3_000L),
-                endBehavior = enumOrDefault(transJson.optString("endBehavior"), VideoEndBehavior.FREEZE_FRAME)
+                endBehavior = enumOrDefault(transJson.optString("endBehavior"), VideoEndBehavior.FREEZE_FRAME),
+                enableFreezeFrameZoom = transJson.optBoolean("enableFreezeFrameZoom", false)
             )
 
             val colorJson = json.optJSONObject("color") ?: JSONObject()

@@ -105,6 +105,12 @@ class VideoSequenceBuilder(private val context: Context) {
         val hasFreezeFrame = transitionConfig.endBehavior == VideoEndBehavior.FREEZE_FRAME &&
             freezeFrameExtensionMs > 0L
 
+        val canMergeSingleStaticImage = hasFreezeFrame &&
+            finalClipChain.size == 1 &&
+            finalClipChain.first().isImage &&
+            finalClipChain.first().motionEffect == CameraMotionEffect.NONE &&
+            !transitionConfig.enableFreezeFrameZoom
+
         val removeOriginalAudio = audioConfig.isOriginalAudioMuted ||
             audioConfig.originalVideoVolume <= 0.01f
 
@@ -115,6 +121,7 @@ class VideoSequenceBuilder(private val context: Context) {
         }
 
         var runningDurationMs = 0L
+        var freezeFrameMergedIntoSingleItem = false
 
         finalClipChain.forEachIndexed { index, clip ->
             val isFirst = index == 0
@@ -144,12 +151,28 @@ class VideoSequenceBuilder(private val context: Context) {
             }
 
             val finalPlayedDurationMs = ((adjustedEnd - adjustedStart) / safeSpeed).toLong().coerceAtLeast(100L)
-            val clipDurationUs = finalPlayedDurationMs * 1000L
 
+            val effectiveItemDurationMs = if (canMergeSingleStaticImage && isFirst && clip.isImage) {
+                freezeFrameMergedIntoSingleItem = true
+                val mergedMs = if (audioConfig.hasMusic) {
+                    maxOf(finalPlayedDurationMs, audioConfig.effectiveAudioDurationMs)
+                } else {
+                    finalPlayedDurationMs + freezeFrameExtensionMs
+                }
+                ExportDebugLogger.log(
+                    "VIDEO_SEQ",
+                    "Gambar tunggal statik dipanjangkan terus ikut audio: ${finalPlayedDurationMs}ms -> ${mergedMs}ms (STATIK)"
+                )
+                mergedMs
+            } else {
+                finalPlayedDurationMs
+            }
+
+            val clipDurationUs = effectiveItemDurationMs * 1000L
             val clipStartUs = 0L
             val clipEndUs = clipDurationUs
 
-            runningDurationMs += finalPlayedDurationMs
+            runningDurationMs += effectiveItemDurationMs
 
             val clipVideoEffects = mutableListOf<Effect>()
 
@@ -183,7 +206,7 @@ class VideoSequenceBuilder(private val context: Context) {
 
             // 4. Transition effects (sebelum globalPostEffects)
             if (finalClipChain.size > 1 && transitionConfig.transitionType != TransitionType.NONE) {
-                val transDurationUs = (transitionConfig.clampedDurationMs.coerceAtMost(finalPlayedDurationMs / 2L)) * 1000L
+                val transDurationUs = (transitionConfig.clampedDurationMs.coerceAtMost(effectiveItemDurationMs / 2L)) * 1000L
                 val fadeInUs = if (!isFirst && transDurationUs > 0L) transDurationUs else 0L
                 val fadeOutUs = if (!isLast && transDurationUs > 0L) transDurationUs else 0L
 
@@ -256,13 +279,13 @@ class VideoSequenceBuilder(private val context: Context) {
                 val imageItem = MediaItem.Builder()
                     .setUri(clip.uri)
                     .setMimeType(resolvedMime)
-                    .setImageDurationMs(finalPlayedDurationMs)
+                    .setImageDurationMs(effectiveItemDurationMs)
                     .build()
 
                 EditedMediaItem.Builder(imageItem)
                     .setRemoveAudio(true)
                     .setFrameRate(exportConfig.frameRate.fps)
-                    .setDurationUs(finalPlayedDurationMs * 1000L) // ← PEMBETULAN
+                    .setDurationUs(effectiveItemDurationMs * 1000L)
                     .setEffects(Effects(emptyList(), clipVideoEffects))
                     .build()
             } else {
@@ -301,8 +324,8 @@ class VideoSequenceBuilder(private val context: Context) {
             editedItems.add(editedClip)
         }
 
-        if (hasFreezeFrame) {
-            val safeFreezeMs = freezeFrameExtensionMs.coerceIn(100L, 10_000L)
+        if (hasFreezeFrame && !freezeFrameMergedIntoSingleItem) {
+            val safeFreezeMs = freezeFrameExtensionMs.coerceAtLeast(100L)
             val lastClip = finalClipChain.last()
             val freezeUri = if (lastClip.isImage) {
                 lastClip.uri
@@ -333,22 +356,35 @@ class VideoSequenceBuilder(private val context: Context) {
                             .build()
                     )
                 }
-                freezeEffects.add(
-                    createSlowZoomEffect(
-                        clipStartUs = 0L,
-                        totalDurationUs = freezeDurationUs
+                if (transitionConfig.enableFreezeFrameZoom) {
+                    freezeEffects.add(
+                        createSlowZoomEffect(
+                            clipStartUs = 0L,
+                            totalDurationUs = freezeDurationUs
+                        )
                     )
-                )
+                }
                 freezeEffects.addAll(globalPostEffects)
+
+                val modeTag = if (transitionConfig.enableFreezeFrameZoom) "SLOW ZOOM" else "STATIK"
+                ExportDebugLogger.log(
+                    "VIDEO_SEQ",
+                    "Sambungan freeze frame penuh: ${safeFreezeMs}ms ($modeTag)"
+                )
 
                 val freezeEditedItem = EditedMediaItem.Builder(imageItem)
                     .setRemoveAudio(true)
                     .setFrameRate(exportConfig.frameRate.fps)
-                    .setDurationUs(freezeDurationUs) // ← PEMBETULAN
+                    .setDurationUs(freezeDurationUs)
                     .setEffects(Effects(emptyList(), freezeEffects))
                     .build()
 
                 editedItems.add(freezeEditedItem)
+            } else {
+                ExportDebugLogger.logError(
+                    "VIDEO_SEQ",
+                    "Gagal mendapatkan bingkai akhir untuk freeze frame (${safeFreezeMs}ms)."
+                )
             }
         }
 
@@ -506,6 +542,9 @@ class VideoSequenceBuilder(private val context: Context) {
             val bitmap = retriever.getFrameAtTime(
                 targetTimeUs,
                 MediaMetadataRetriever.OPTION_CLOSEST
+            ) ?: retriever.getFrameAtTime(
+                targetTimeUs,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC
             ) ?: return null
 
             val evenW = (bitmap.width / 2) * 2
@@ -528,7 +567,8 @@ class VideoSequenceBuilder(private val context: Context) {
                 "${context.packageName}.fileprovider",
                 tempFile
             )
-        } catch (_: Exception) {
+        } catch (t: Throwable) {
+            ExportDebugLogger.logError("VIDEO_SEQ", "Ralat ekstrak bingkai akhir ${clip.displayName}", t)
             null
         } finally {
             try {

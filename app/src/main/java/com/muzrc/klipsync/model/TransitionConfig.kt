@@ -23,7 +23,8 @@ data class TransitionConfig(
     val joinMode: JoinMode = JoinMode.SEQUENTIAL,
     val transitionType: TransitionType = TransitionType.NONE,
     val durationMs: Long = 800L,
-    val endBehavior: VideoEndBehavior = VideoEndBehavior.FREEZE_FRAME
+    val endBehavior: VideoEndBehavior = VideoEndBehavior.FREEZE_FRAME,
+    val enableFreezeFrameZoom: Boolean = false
 ) {
     val clampedDurationMs: Long
         get() = durationMs.coerceIn(0L, 3_000L)
