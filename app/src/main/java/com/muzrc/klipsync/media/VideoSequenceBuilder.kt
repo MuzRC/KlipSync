@@ -105,6 +105,11 @@ class VideoSequenceBuilder(private val context: Context) {
         val hasFreezeFrame = transitionConfig.endBehavior == VideoEndBehavior.FREEZE_FRAME &&
             freezeFrameExtensionMs > 0L
 
+        val isStaticImageOnlyProject = finalClipChain.isNotEmpty() &&
+            finalClipChain.all { it.isImage && it.motionEffect == CameraMotionEffect.NONE } &&
+            !transitionConfig.enableFreezeFrameZoom
+        val effectiveImageFps = exportConfig.resolveEffectiveFrameRate(isStaticImageOnlyProject)
+
         val canMergeSingleStaticImage = hasFreezeFrame &&
             finalClipChain.size == 1 &&
             finalClipChain.first().isImage &&
@@ -284,7 +289,7 @@ class VideoSequenceBuilder(private val context: Context) {
 
                 EditedMediaItem.Builder(imageItem)
                     .setRemoveAudio(true)
-                    .setFrameRate(exportConfig.frameRate.fps)
+                    .setFrameRate(effectiveImageFps)
                     .setDurationUs(effectiveItemDurationMs * 1000L)
                     .setEffects(Effects(emptyList(), clipVideoEffects))
                     .build()
@@ -374,7 +379,7 @@ class VideoSequenceBuilder(private val context: Context) {
 
                 val freezeEditedItem = EditedMediaItem.Builder(imageItem)
                     .setRemoveAudio(true)
-                    .setFrameRate(exportConfig.frameRate.fps)
+                    .setFrameRate(effectiveImageFps)
                     .setDurationUs(freezeDurationUs)
                     .setEffects(Effects(emptyList(), freezeEffects))
                     .build()

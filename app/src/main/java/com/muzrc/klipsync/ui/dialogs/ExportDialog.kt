@@ -83,6 +83,9 @@ fun ExportDialog(
     } else {
         "${targetBitrateBps / 1_000} kbps"
     }
+    val effectiveFps = exportConfig.resolveEffectiveFrameRate(isStaticImageOnlyProject)
+    val iFrameSec = exportConfig.resolveIFrameIntervalSeconds(isStaticImageOnlyProject).toInt()
+    val modeLabel = if (exportConfig.shouldUseCbrBitrateMode(isStaticImageOnlyProject)) "CBR" else "VBR"
 
     AlertDialog(
         onDismissRequest = {
@@ -138,7 +141,7 @@ fun ExportDialog(
                                     )
                                 }
                                 Text(
-                                    text = "Sasaran bitrate video: $bitrateLabel • ${exportConfig.resolution.shortEdgePx}p @ ${exportConfig.frameRate.fps} FPS",
+                                    text = "Sasaran: $bitrateLabel ($modeLabel) • ${exportConfig.resolution.shortEdgePx}p @ $effectiveFps FPS • Keyframe ${iFrameSec}s",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

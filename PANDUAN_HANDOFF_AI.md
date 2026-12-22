@@ -226,6 +226,17 @@
   * **Butang Kongsi Terus ke WhatsApp (`ExportDialog.kt`):** Menambah butang **Kongsi ke WhatsApp** selepas eksport berjaya (cuba `com.whatsapp`, *fallback* ke `com.whatsapp.w4b`, dan seterusnya pemilih kongsi sistem Android jika tiada) di samping butang **Kongsi Aplikasi Lain**, dengan paparan saiz akhir tepat kepada dua titik perpuluhan (`%.2f MB`).
   * **Sambungan Negeri & Callback (`EditorScreen.kt`):** Mengira `isStaticImageOnlyProject` selari dengan `VideoExporter.kt` dan menyalurkan `hasAudio`, `isStaticImageOnlyProject`, serta `onQualityProfileChange` ke `ExportDialog`.
 
+### [2026-12-22] Pembaikan Mampatan WhatsApp (Keyframe 10s, CBR & 10 FPS Gambar Statik)
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/model/ExportConfig.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/VideoSequenceBuilder.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/dialogs/ExportDialog.kt`
+* **Butiran:**
+  * **Punca Dikesan (Dev Log RMX3491):** Pengekod perkakasan mengabaikan `targetBitrate` dalam mod VBR lalai (`750 kbps` dan `1.28 Mbps` kedua-duanya menghasilkan tepat `17,231,077` bait / `16.45 MB` untuk 53.7 saat) kerana selang *keyframe* 1 saat menulis ~54 bingkai penuh secara berulang.
+  * **Selang Keyframe 10 Saat, CBR & 10 FPS Statik (`ExportConfig.kt`, `VideoSequenceBuilder.kt`, `VideoExporter.kt`):** Menambah `resolveIFrameIntervalSeconds` (`10f` untuk projek gambar statik sahaja, `1f` untuk video biasa), `shouldUseCbrBitrateMode` (memaksa `BITRATE_MODE_CBR` bagi profil WhatsApp melalui `VideoEncoderSettings.Builder`), `resolveEffectiveFrameRate` (`10 FPS` khas untuk gambar statik profil WhatsApp; klip video biasa kekal `24/30/60 FPS`), serta menurunkan sasaran bitrate statik (`400 kbps` bagi `WhatsApp Tajam 1080p` dan `250 kbps` bagi `WhatsApp Ringan 720p`) tanpa mengubah tetapan video bergerak.
+  * **Diagnostik Pengekod & Paparan Dialog (`VideoExporter.kt`, `ExportDialog.kt`):** Menambah log `dim`, `frames`, `avgVidBps`, `avgAudBps`, `vidEnc`, dan `audEnc` daripada `ExportResult` ke Dev Log, serta mengemas kini kad ringkasan `ExportDialog.kt` untuk memaparkan mod (`CBR`/`VBR`), FPS efektif, dan selang *keyframe*.
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 > **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
@@ -240,9 +251,7 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Fasa 4 (`[build-apk]`):** Ekstrak `KlipSync_Fasa4_ExportDialogPresets_v2.zip` (selepas Fasa 1–3 diekstrak), push ke GitHub melalui Termux dengan tag `[build-apk]`, dan jalankan ujian akhir pada peranti Android 13 (RMX3491):
-   * Sahkan pemilihan profil `Standard`, `WhatsApp Tajam 1080p`, dan `WhatsApp Ringan 720p` mengemas kini resolusi, FPS, dan anggaran saiz MB di `ExportDialog`.
-   * Uji eksport 1 gambar infografik 9:16 + audio 1–2 minit dan tekan **Kongsi ke WhatsApp** (chat & Status); sahkan teks kekal tajam, saiz fail ringan, audio berjalan penuh hingga habis, dan klip video biasa tidak dipotong.
+1. **Push & Uji Pembaikan Mampatan WhatsApp (`[build-apk]`):** Ekstrak `KlipSync_FixWhatsAppCompression_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji semula eksport gambar infografik 9:16 + audio 53.7 saat dengan profil `WhatsApp Tajam 1080p` dan `WhatsApp Ringan 720p`; sahkan saiz turun mendadak (~2–4 MB) serta semak baris `onCompleted!` (`avgVidBps`, `vidEnc`, `frames`) di tab Dev Log.
 
 ### Dirancang & Dipersetujui
-* *(Semua 4 fasa ciri Gambar Statik + Audio 9:16 & Mampatan WhatsApp telah siap dibina. Sedia untuk pelarasan halus bitrate selepas ujian WhatsApp sebenar atau ciri baharu seterusnya.)*
+* *(Sedia untuk pelarasan lanjut jika perlu berdasarkan angka `avgVidBps` & `vidEnc` pada RMX3491 selepas ujian ini.)*

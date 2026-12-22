@@ -4,6 +4,7 @@ package com.muzrc.klipsync.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaCodecInfo
 import android.net.Uri
 import android.os.SystemClock
 import androidx.core.content.FileProvider
@@ -73,10 +74,17 @@ class VideoExporter(private val context: Context) {
         }
 
         val shortEdge = state.exportConfig.resolution.shortEdgePx
-        val fps = state.exportConfig.frameRate.fps
         val isStaticImageOnlyProject = state.clips.all {
             it.isImage && it.motionEffect == CameraMotionEffect.NONE
         } && !state.transitionConfig.enableFreezeFrameZoom
+        val effectiveFps = state.exportConfig.resolveEffectiveFrameRate(isStaticImageOnlyProject)
+        val iFrameIntervalSec = state.exportConfig.resolveIFrameIntervalSeconds(isStaticImageOnlyProject)
+        val useCbrMode = state.exportConfig.shouldUseCbrBitrateMode(isStaticImageOnlyProject)
+        val bitrateMode = if (useCbrMode) {
+            MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
+        } else {
+            MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
+        }
 
         val targetBitrate = state.exportConfig.resolveTargetVideoBitrateBps(
             isStaticImageOnlyProject = isStaticImageOnlyProject
@@ -86,14 +94,16 @@ class VideoExporter(private val context: Context) {
         val totalWatchdogTimeoutMs = computeTotalWatchdogTimeoutMs(
             timelineDurationMs = state.finalTimelineDurationMs,
             shortEdge = shortEdge,
-            fps = fps
+            fps = effectiveFps
         )
         val stallWatchdogTimeoutMs = 60_000L
 
         ExportDebugLogger.log(
             "CONFIG",
             "Profile=${state.exportConfig.qualityProfile.name}, Res=${state.exportConfig.resolution.name}, " +
-                "FPS=$fps, TargetBitrate=${targetBitrate}bps, StaticOnly=$isStaticImageOnlyProject, " +
+                "ReqFPS=${state.exportConfig.frameRate.fps}, EffFPS=$effectiveFps, " +
+                "TargetBitrate=${targetBitrate}bps, Mode=${if (useCbrMode) "CBR" else "VBR"}, " +
+                "IFrameSec=$iFrameIntervalSec, StaticOnly=$isStaticImageOnlyProject, " +
                 "LosslessImg=$preferLosslessImageInput, TimelineMs=${state.finalTimelineDurationMs}, " +
                 "WatchdogMs=$totalWatchdogTimeoutMs, Ratio=${state.aspectRatio.name}, " +
                 "ScaleMode=${state.cropScaleMode.name}, RustCore=${NativeCoreBridge.isNativeLoaded}"
@@ -159,13 +169,15 @@ class VideoExporter(private val context: Context) {
                 .experimentalSetForceAudioTrack(shouldForceAudioTrack)
                 .build()
 
+            val videoEncoderSettings = VideoEncoderSettings.Builder()
+                .setBitrate(targetBitrate)
+                .setBitrateMode(bitrateMode)
+                .setiFrameIntervalSeconds(iFrameIntervalSec)
+                .build()
+
             val encoderFactory = DefaultEncoderFactory.Builder(context)
                 .setEnableFallback(true)
-                .setRequestedVideoEncoderSettings(
-                    VideoEncoderSettings.Builder()
-                        .setBitrate(targetBitrate)
-                        .build()
-                )
+                .setRequestedVideoEncoderSettings(videoEncoderSettings)
                 .build()
 
             val assetLoaderFactory = DefaultAssetLoaderFactory(
@@ -201,7 +213,10 @@ class VideoExporter(private val context: Context) {
                                     startWatchdogJob?.cancel()
                                     ExportDebugLogger.log(
                                         "TRANSFORMER",
-                                        "onCompleted! durationMs=${exportResult.durationMs}, fileSize=${exportResult.fileSizeBytes}"
+                                        "onCompleted! durationMs=${exportResult.durationMs}, fileSize=${exportResult.fileSizeBytes}, " +
+                                            "dim=${exportResult.width}x${exportResult.height}, frames=${exportResult.videoFrameCount}, " +
+                                            "avgVidBps=${exportResult.averageVideoBitrate}, avgAudBps=${exportResult.averageAudioBitrate}, " +
+                                            "vidEnc=${exportResult.videoEncoderName}, audEnc=${exportResult.audioEncoderName}"
                                     )
                                     if (continuation.isActive) {
                                         continuation.resume(Result.success(Unit))
@@ -444,7 +459,7 @@ class VideoExporter(private val context: Context) {
     ): Long {
         val safeTimelineMs = timelineDurationMs.coerceAtLeast(10_000L)
         val resMultiplier = if (shortEdge >= 1080) 2.6 else 1.8
-        val fpsMultiplier = (fps.coerceIn(24, 60).toDouble() / 30.0).coerceIn(0.85, 1.8)
+        val fpsMultiplier = (fps.coerceIn(10, 60).toDouble() / 30.0).coerceIn(0.65, 1.8)
         val computedMs = 90_000L + (safeTimelineMs * resMultiplier * fpsMultiplier).toLong()
         return computedMs.coerceIn(120_000L, 1_500_000L)
     }

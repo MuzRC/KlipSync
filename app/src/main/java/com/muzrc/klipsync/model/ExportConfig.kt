@@ -22,30 +22,34 @@ enum class ExportQualityProfile(
     val recommendedResolution: ExportResolution?,
     val recommendedFrameRate: ExportFrameRate?,
     val targetVideoBitrateBps: Int?,
+    val staticImageVideoBitrateBps: Int?,
     val preferLosslessImageInput: Boolean
 ) {
     STANDARD(
         label = "Standard",
-        shortDescription = "Kualiti penuh serba guna (bitrate automatik)",
+        shortDescription = "Kualiti penuh serba guna (bitrate automatik VBR)",
         recommendedResolution = null,
         recommendedFrameRate = null,
         targetVideoBitrateBps = null,
+        staticImageVideoBitrateBps = null,
         preferLosslessImageInput = false
     ),
     WHATSAPP_STATIC_1080P(
         label = "WhatsApp Tajam 1080p",
-        shortDescription = "9:16 gambar statik & teks jelas, saiz mampat",
+        shortDescription = "9:16 gambar statik & teks jelas (1080p, CBR mampat ~400 kbps)",
         recommendedResolution = ExportResolution.FHD_1080P,
         recommendedFrameRate = ExportFrameRate.FPS_24,
-        targetVideoBitrateBps = 1_200_000,
+        targetVideoBitrateBps = 1_500_000,
+        staticImageVideoBitrateBps = 400_000,
         preferLosslessImageInput = true
     ),
     WHATSAPP_COMPACT_720P(
         label = "WhatsApp Ringan 720p",
-        shortDescription = "Saiz fail paling kecil, cepat dihantar di WhatsApp",
+        shortDescription = "Saiz fail paling kecil untuk WhatsApp (720p, CBR mampat ~250 kbps)",
         recommendedResolution = ExportResolution.HD_720P,
         recommendedFrameRate = ExportFrameRate.FPS_24,
-        targetVideoBitrateBps = 750_000,
+        targetVideoBitrateBps = 900_000,
+        staticImageVideoBitrateBps = 250_000,
         preferLosslessImageInput = true
     )
 }
@@ -63,16 +67,47 @@ data class ExportConfig(
         }
     }
 
+    /** Kadar bingkai sebenar yang digunakan semasa eksport (10 FPS khas untuk gambar statik WhatsApp). */
+    fun resolveEffectiveFrameRate(isStaticImageOnlyProject: Boolean = false): Int {
+        if (isStaticImageOnlyProject && qualityProfile != ExportQualityProfile.STANDARD) {
+            return 10
+        }
+        return frameRate.fps
+    }
+
+    /** Selang keyframe (I-Frame) dalam saat; 10s untuk gambar statik bagi mengelak lambakan bingkai penuh. */
+    fun resolveIFrameIntervalSeconds(isStaticImageOnlyProject: Boolean = false): Float {
+        return if (isStaticImageOnlyProject) 10f else 1f
+    }
+
+    /** Guna mod CBR pada profil WhatsApp supaya pengekod perkakasan mematuhi sasaran bitrate. */
+    fun shouldUseCbrBitrateMode(isStaticImageOnlyProject: Boolean = false): Boolean {
+        return qualityProfile != ExportQualityProfile.STANDARD
+    }
+
     /** Kiraan bitrate video sasaran (bps) untuk pengekod dan anggaran saiz. */
     fun resolveTargetVideoBitrateBps(isStaticImageOnlyProject: Boolean = false): Int {
         customBitrateBps?.let { return it }
 
+        if (isStaticImageOnlyProject) {
+            qualityProfile.staticImageVideoBitrateBps?.let { staticBps ->
+                val adjusted = when {
+                    qualityProfile == ExportQualityProfile.WHATSAPP_STATIC_1080P &&
+                        resolution == ExportResolution.HD_720P -> 280_000
+                    qualityProfile == ExportQualityProfile.WHATSAPP_COMPACT_720P &&
+                        resolution == ExportResolution.FHD_1080P -> 350_000
+                    else -> staticBps
+                }
+                return adjusted.coerceIn(180_000, 1_500_000)
+            }
+        }
+
         qualityProfile.targetVideoBitrateBps?.let { profileBps ->
             val resScale = when {
                 qualityProfile == ExportQualityProfile.WHATSAPP_STATIC_1080P &&
-                    resolution == ExportResolution.HD_720P -> 0.70f
+                    resolution == ExportResolution.HD_720P -> 0.65f
                 qualityProfile == ExportQualityProfile.WHATSAPP_COMPACT_720P &&
-                    resolution == ExportResolution.FHD_1080P -> 1.35f
+                    resolution == ExportResolution.FHD_1080P -> 1.40f
                 else -> 1.0f
             }
             val fpsScale = (frameRate.fps.coerceIn(24, 60).toFloat() / 24f).coerceIn(1.0f, 1.4f)
@@ -80,8 +115,8 @@ data class ExportConfig(
         }
 
         val base = when (resolution) {
-            ExportResolution.FHD_1080P -> if (isStaticImageOnlyProject) 2_800_000 else 5_500_000
-            ExportResolution.HD_720P -> if (isStaticImageOnlyProject) 1_600_000 else 3_200_000
+            ExportResolution.FHD_1080P -> if (isStaticImageOnlyProject) 1_200_000 else 5_500_000
+            ExportResolution.HD_720P -> if (isStaticImageOnlyProject) 800_000 else 3_200_000
         }
         val fpsFactor = (frameRate.fps.coerceIn(24, 60).toFloat() / 30f).coerceIn(0.8f, 1.8f)
         return (base * fpsFactor).roundToInt()
