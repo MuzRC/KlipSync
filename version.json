@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.8.8",
-  "versionCode": 188,
-  "releaseNotes": "- Sokongan untuk format gambar dan audio statik menegak (9:16).\n- Tambahan butang togol zum pada paparan media.\n- Pembuangan dihad masa 30 saat pada bar gelangsar (slider).",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.8.8/KlipSync-v1.8.8-signed.apk",
+  "latestVersion": "1.9.0",
+  "versionCode": 190,
+  "releaseNotes": "- WhatsApp kini boleh hantar gambar dan video dengan lebih lancar dan pantas tanpa menjejaskan kualiti.\n- Pap",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.9.0/KlipSync-v1.9.0-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
