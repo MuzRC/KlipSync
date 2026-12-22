@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.8.0",
-  "versionCode": 180,
-  "releaseNotes": "- Aplikasi telah dikemas kini kepada versi 1.7.8 (Build 178) dengan pelbagai penambahbaikan prestasi dan kestabilan.",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.8.0/KlipSync-v1.8.0-signed.apk",
+  "latestVersion": "1.8.6",
+  "versionCode": 186,
+  "releaseNotes": "- Menambah baik tetapan tempoh masa penuh tanpa sekatan dan paparan skrin yang lebih selesa.\n- Kemas kini aplikasi kepada versi terkini (v1.8.0).",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.8.6/KlipSync-v1.8.6-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
