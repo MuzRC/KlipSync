@@ -57,10 +57,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
+import com.muzrc.klipsync.model.AspectRatioPreset
+import com.muzrc.klipsync.model.CameraMotionEffect
 import com.muzrc.klipsync.model.EditorTab
 import com.muzrc.klipsync.model.ExportState
 import com.muzrc.klipsync.model.SubtitleItem
 import com.muzrc.klipsync.model.UpdateCheckState
+import com.muzrc.klipsync.model.VideoEndBehavior
 import com.muzrc.klipsync.ui.components.EditorTabBar
 import com.muzrc.klipsync.ui.components.EditorTopBar
 import com.muzrc.klipsync.ui.components.LivePreviewCanvas
@@ -112,6 +115,20 @@ fun EditorScreen(viewModel: EditorViewModel) {
     val isInFreezeFrameZone = state.clips.isNotEmpty() &&
         state.freezeFrameExtensionMs > 0L &&
         state.currentPositionMs >= state.totalVideoDurationMs
+
+    val hasImageClips = state.clips.any { it.isImage }
+    val hasVideoClips = state.clips.any { !it.isImage }
+    val hasOnlySingleImage = state.clips.size == 1 && state.clips.first().isImage
+    val isSingleImageDurationMatched = !state.audioConfig.hasMusic ||
+        !hasOnlySingleImage ||
+        kotlin.math.abs(
+            state.clips.first().singlePlayDurationMs - state.audioConfig.effectiveAudioDurationMs
+        ) <= 100L
+    val isStatic916Ready = state.aspectRatio == AspectRatioPreset.TIKTOK_9_16 &&
+        state.transitionConfig.endBehavior == VideoEndBehavior.FREEZE_FRAME &&
+        !state.transitionConfig.enableFreezeFrameZoom &&
+        state.clips.filter { it.isImage }.all { it.motionEffect == CameraMotionEffect.NONE } &&
+        isSingleImageDurationMatched
 
     val currentPlayingClip = viewModel.playerController.currentActiveClipAt(state.currentPositionMs)
         ?: state.selectedClip
@@ -252,6 +269,13 @@ fun EditorScreen(viewModel: EditorViewModel) {
                                     selectedClipId = state.selectedClip?.id,
                                     transitionConfig = state.transitionConfig,
                                     hasLongerAudio = state.extraAudioExtensionMs > 0L,
+                                    aspectRatio = state.aspectRatio,
+                                    effectiveAudioDurationMs = if (state.audioConfig.hasMusic) {
+                                        state.audioConfig.effectiveAudioDurationMs
+                                    } else {
+                                        0L
+                                    },
+                                    isStatic916Ready = isStatic916Ready,
                                     onSelectClip = { viewModel.selectClip(it) },
                                     onAddClips = { viewModel.addVideoClips(it) },
                                     onRemoveClip = { viewModel.removeClip(it) },
@@ -269,7 +293,10 @@ fun EditorScreen(viewModel: EditorViewModel) {
                                     onJoinModeChange = { viewModel.setJoinMode(it) },
                                     onTransitionTypeChange = { viewModel.setTransitionType(it) },
                                     onTransitionDurationChange = { viewModel.setTransitionDuration(it) },
-                                    onEndBehaviorChange = { viewModel.setVideoEndBehavior(it) }
+                                    onEndBehaviorChange = { viewModel.setVideoEndBehavior(it) },
+                                    onFreezeFrameZoomChange = { viewModel.setFreezeFrameZoomEnabled(it) },
+                                    onApplyStatic916Preset = { viewModel.applyStaticImageAudio916Preset() },
+                                    onMatchImageToAudio = { id -> viewModel.matchImageDurationToAudio(id) }
                                 )
 
                                 EditorTab.TEMPLATES -> TemplatesTabPanel(
@@ -308,7 +335,11 @@ fun EditorScreen(viewModel: EditorViewModel) {
                                     onOriginalVolumeChange = { viewModel.setOriginalVideoVolume(it) },
                                     onMusicVolumeChange = { viewModel.setMusicVolume(it) },
                                     onFadeInChange = { viewModel.setFadeInDuration(it) },
-                                    onFadeOutChange = { viewModel.setFadeOutDuration(it) }
+                                    onFadeOutChange = { viewModel.setFadeOutDuration(it) },
+                                    hasImageClips = hasImageClips,
+                                    hasVideoClips = hasVideoClips,
+                                    isStatic916Ready = isStatic916Ready,
+                                    onApplyStatic916Preset = { viewModel.applyStaticImageAudio916Preset() }
                                 )
 
                                 EditorTab.BEAT -> BeatTabPanel(

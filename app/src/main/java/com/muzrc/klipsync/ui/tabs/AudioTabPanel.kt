@@ -21,8 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
@@ -59,7 +62,11 @@ fun AudioTabPanel(
     onOriginalVolumeChange: (Float) -> Unit,
     onMusicVolumeChange: (Float) -> Unit,
     onFadeInChange: (Long) -> Unit,
-    onFadeOutChange: (Long) -> Unit
+    onFadeOutChange: (Long) -> Unit,
+    hasImageClips: Boolean = false,
+    hasVideoClips: Boolean = false,
+    isStatic916Ready: Boolean = false,
+    onApplyStatic916Preset: () -> Unit = {}
 ) {
     val audioPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -280,6 +287,109 @@ fun AudioTabPanel(
                                 modifier = Modifier.height(32.dp)
                             )
                         }
+                    }
+                }
+            }
+
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    if (isStatic916Ready && hasImageClips) 1.5.dp else 1.dp,
+                    if (isStatic916Ready && hasImageClips) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                ),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isStatic916Ready && hasImageClips) {
+                                Icons.Rounded.CheckCircle
+                            } else {
+                                Icons.Rounded.Smartphone
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = if (isStatic916Ready && hasImageClips) {
+                                "Aktif: 9:16 Gambar + Audio Statik"
+                            } else {
+                                "Pintasan Gambar + Audio 9:16 Statik"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = TimeFormatter.formatDurationMs(audioConfig.effectiveAudioDurationMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    val noteText = when {
+                        !hasImageClips && !hasVideoClips ->
+                            "Tambah gambar di tab Klip dahulu untuk menggunakan pintasan 9:16 statik ikut panjang audio."
+                        hasVideoClips ->
+                            "Set nisbah ke 9:16, kekalkan bingkai statik hingga audio habis, dan tidak memotong masa klip video sedia ada."
+                        else ->
+                            "Set nisbah ke 9:16, matikan gerakan zoom pada gambar, dan selaraskan durasi paparan mengikut panjang audio berkesan."
+                    }
+                    Text(
+                        text = noteText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    OutlinedButton(
+                        onClick = onApplyStatic916Preset,
+                        enabled = hasImageClips || hasVideoClips,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (hasImageClips || hasVideoClips) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.70f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Sync,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (isStatic916Ready && hasImageClips) {
+                                "9:16 Statik Aktif (${TimeFormatter.formatDurationMs(audioConfig.effectiveAudioDurationMs)})"
+                            } else {
+                                "Padankan 9:16 Statik Ikut Audio"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
                     }
                 }
             }

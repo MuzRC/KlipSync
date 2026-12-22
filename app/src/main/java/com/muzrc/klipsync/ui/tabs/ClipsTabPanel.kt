@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.ControlCamera
@@ -40,6 +42,8 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Swipe
@@ -72,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muzrc.klipsync.model.AspectRatioPreset
 import com.muzrc.klipsync.model.CameraMotionEffect
 import com.muzrc.klipsync.model.JoinMode
 import com.muzrc.klipsync.model.TransitionConfig
@@ -89,6 +94,9 @@ fun ClipsTabPanel(
     selectedClipId: String?,
     transitionConfig: TransitionConfig,
     hasLongerAudio: Boolean,
+    aspectRatio: AspectRatioPreset = AspectRatioPreset.TIKTOK_9_16,
+    effectiveAudioDurationMs: Long = 0L,
+    isStatic916Ready: Boolean = false,
     onSelectClip: (String) -> Unit,
     onAddClips: (List<Uri>) -> Unit,
     onRemoveClip: (String) -> Unit,
@@ -106,7 +114,10 @@ fun ClipsTabPanel(
     onJoinModeChange: (JoinMode) -> Unit,
     onTransitionTypeChange: (TransitionType) -> Unit,
     onTransitionDurationChange: (Long) -> Unit,
-    onEndBehaviorChange: (VideoEndBehavior) -> Unit
+    onEndBehaviorChange: (VideoEndBehavior) -> Unit,
+    onFreezeFrameZoomChange: (Boolean) -> Unit = {},
+    onApplyStatic916Preset: () -> Unit = {},
+    onMatchImageToAudio: (String) -> Unit = {}
 ) {
     val videoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 20)
@@ -250,6 +261,112 @@ fun ClipsTabPanel(
             }
         }
 
+        if (clips.any { it.isImage }) {
+            val hasVideoClips = clips.any { !it.isImage }
+            val hasAudioTrack = effectiveAudioDurationMs > 0L
+            val isSingleImage = clips.size == 1 && clips.first().isImage
+            val shortcutBorderColor = if (isStatic916Ready) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(if (isStatic916Ready) 1.5.dp else 1.dp, shortcutBorderColor),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isStatic916Ready) {
+                                Icons.Rounded.CheckCircle
+                            } else {
+                                Icons.Rounded.Smartphone
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = if (isStatic916Ready) {
+                                "Aktif: Mod 9:16 Gambar Statik"
+                            } else {
+                                "Pintasan 9:16 Gambar + Audio Statik"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (hasAudioTrack) {
+                            Text(
+                                text = TimeFormatter.formatDurationMs(effectiveAudioDurationMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    val helperMsg = buildString {
+                        append("Tetapkan nisbah 9:16, matikan zoom/gerakan gambar, dan kekalkan bingkai statik hingga audio tamat.")
+                        if (isSingleImage && hasAudioTrack) {
+                            append(" Tempoh gambar tunggal akan disamakan tepat dengan panjang audio.")
+                        }
+                        if (hasVideoClips) {
+                            append(" Klip video sedia ada tidak akan dipotong.")
+                        }
+                    }
+                    Text(
+                        text = helperMsg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    val buttonText = when {
+                        isStatic916Ready && hasAudioTrack -> "9:16 Statik Selaras Dengan Audio"
+                        isStatic916Ready -> "9:16 Statik Aktif (Tekan Untuk Set Semula)"
+                        hasAudioTrack -> "Padankan 9:16 Statik Ikut Audio"
+                        else -> "Guna Mod 9:16 Statik"
+                    }
+                    OutlinedButton(
+                        onClick = onApplyStatic916Preset,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isStatic916Ready) 0.45f else 0.75f)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = if (hasAudioTrack) Icons.Rounded.Sync else Icons.Rounded.Smartphone,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = buttonText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         if (clips.isNotEmpty() && hasLongerAudio) {
             Card(
                 shape = RoundedCornerShape(12.dp),
@@ -292,6 +409,62 @@ fun ClipsTabPanel(
                                     )
                                 },
                                 label = { Text(behavior.label, fontSize = 11.5.sp) }
+                            )
+                        }
+                    }
+
+                    if (transitionConfig.endBehavior == VideoEndBehavior.FREEZE_FRAME) {
+                        Text(
+                            text = "Gaya Sambungan Freeze Frame",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val isStaticSelected = !transitionConfig.enableFreezeFrameZoom
+                            FilterChip(
+                                selected = isStaticSelected,
+                                onClick = { onFreezeFrameZoomChange(false) },
+                                colors = chipColors,
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isStaticSelected,
+                                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary
+                                ),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Image,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                },
+                                label = { Text("Statik (Disyorkan)", fontSize = 11.5.sp) }
+                            )
+
+                            val isZoomSelected = transitionConfig.enableFreezeFrameZoom
+                            FilterChip(
+                                selected = isZoomSelected,
+                                onClick = { onFreezeFrameZoomChange(true) },
+                                colors = chipColors,
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isZoomSelected,
+                                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary
+                                ),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ZoomIn,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                },
+                                label = { Text("Slow Zoom", fontSize = 11.5.sp) }
                             )
                         }
                     }
@@ -531,14 +704,78 @@ fun ClipsTabPanel(
                     }
 
                     if (clip.isImage) {
-                        val currentMs = clip.singlePlayDurationMs.coerceIn(1000L, 30000L)
-                        val snappedCurrentMs = ((currentMs + 50L) / 100L) * 100L
-                        val sec = snappedCurrentMs / 1000f
-                        Text(
-                            text = "Tempoh Paparan Gambar: ${String.format(Locale.US, "%.1f", sec)} saat",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        val minDurMs = 1_000L
+                        val maxAllowedMs = 1_800_000L
+                        val rawCurrentMs = clip.singlePlayDurationMs.coerceIn(minDurMs, maxAllowedMs)
+                        val maxSliderMs = maxOf(
+                            30_000L,
+                            if (effectiveAudioDurationMs > 0L) {
+                                ((effectiveAudioDurationMs + 99L) / 100L) * 100L
+                            } else {
+                                0L
+                            },
+                            ((rawCurrentMs + 99L) / 100L) * 100L
+                        ).coerceAtMost(maxAllowedMs)
+                        val snappedCurrentMs = (((rawCurrentMs + 50L) / 100L) * 100L)
+                            .coerceIn(minDurMs, maxSliderMs)
+                        val isExactAudioMatch = effectiveAudioDurationMs > 0L &&
+                            kotlin.math.abs(rawCurrentMs - effectiveAudioDurationMs) <= 100L
+                        val stepMs = 100L
+                        val durDisplay = if (rawCurrentMs >= 60_000L) {
+                            val secText = String.format(Locale.US, "%.1f", rawCurrentMs / 1000f)
+                            "${TimeFormatter.formatDurationMs(rawCurrentMs)} ($secText saat)"
+                        } else if (isExactAudioMatch) {
+                            "${String.format(Locale.US, "%.1f", rawCurrentMs / 1000f)} saat"
+                        } else {
+                            "${String.format(Locale.US, "%.1f", snappedCurrentMs / 1000f)} saat"
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Tempoh Paparan Gambar: $durDisplay",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (effectiveAudioDurationMs > 0L) {
+                                OutlinedButton(
+                                    onClick = { onMatchImageToAudio(clip.id) },
+                                    enabled = !isExactAudioMatch,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isExactAudioMatch) {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                        }
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier
+                                        .padding(start = 6.dp)
+                                        .height(28.dp)
+                                ) {
+                                    Text(
+                                        text = if (isExactAudioMatch) {
+                                            "Selaras"
+                                        } else {
+                                            "Ikut Audio (${TimeFormatter.formatDurationMs(effectiveAudioDurationMs)})"
+                                        },
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -546,10 +783,10 @@ fun ClipsTabPanel(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    val nextMs = (snappedCurrentMs - 100L).coerceIn(1000L, 30000L)
+                                    val nextMs = (snappedCurrentMs - stepMs).coerceIn(minDurMs, maxSliderMs)
                                     onImageDurationChange(clip.id, nextMs)
                                 },
-                                enabled = snappedCurrentMs > 1000L,
+                                enabled = snappedCurrentMs > minDurMs,
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 contentPadding = PaddingValues(0.dp),
@@ -563,12 +800,13 @@ fun ClipsTabPanel(
                             }
 
                             Slider(
-                                value = currentMs.toFloat(),
+                                value = rawCurrentMs.coerceIn(minDurMs, maxSliderMs).toFloat(),
                                 onValueChange = {
-                                    val nextMs = (((it.toLong() + 50L) / 100L) * 100L).coerceIn(1000L, 30000L)
+                                    val nextMs = (((it.toLong() + 50L) / 100L) * 100L)
+                                        .coerceIn(minDurMs, maxSliderMs)
                                     onImageDurationChange(clip.id, nextMs)
                                 },
-                                valueRange = 1000f..30000f,
+                                valueRange = minDurMs.toFloat()..maxSliderMs.toFloat(),
                                 colors = SliderDefaults.colors(
                                     thumbColor = MaterialTheme.colorScheme.primary,
                                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -581,10 +819,10 @@ fun ClipsTabPanel(
 
                             OutlinedButton(
                                 onClick = {
-                                    val nextMs = (snappedCurrentMs + 100L).coerceIn(1000L, 30000L)
+                                    val nextMs = (snappedCurrentMs + stepMs).coerceIn(minDurMs, maxSliderMs)
                                     onImageDurationChange(clip.id, nextMs)
                                 },
-                                enabled = snappedCurrentMs < 30000L,
+                                enabled = snappedCurrentMs < maxSliderMs,
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 contentPadding = PaddingValues(0.dp),
@@ -596,6 +834,14 @@ fun ClipsTabPanel(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
+                        }
+
+                        if (maxSliderMs > 30_000L) {
+                            Text(
+                                text = "Julat pelaras diluaskan sehingga ${TimeFormatter.formatDurationMs(maxSliderMs)} supaya tempoh gambar panjang tidak terpotong ke 30s.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     } else {
                         Text(

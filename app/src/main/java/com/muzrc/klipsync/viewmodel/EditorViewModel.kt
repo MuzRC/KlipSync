@@ -508,6 +508,71 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun matchImageDurationToAudio(clipId: String) {
+        pausePlayback()
+        updateProjectState(syncPreview = true) { state ->
+            if (!state.audioConfig.hasMusic) return@updateProjectState state
+            val targetDur = state.audioConfig.effectiveAudioDurationMs
+                .coerceIn(MIN_IMAGE_DURATION_MS, MAX_IMAGE_DURATION_MS)
+            val updatedClips = state.clips.map { clip ->
+                if (clip.id == clipId && clip.isImage) {
+                    clip.copy(
+                        originalDurationMs = targetDur,
+                        trimStartMs = 0L,
+                        trimEndMs = targetDur,
+                        loopCount = 1
+                    )
+                } else {
+                    clip
+                }
+            }
+            state.copy(clips = updatedClips)
+        }
+    }
+
+    fun applyStaticImageAudio916Preset() {
+        pausePlayback()
+        updateProjectState(syncPreview = true, seekAfterSyncMs = 0L) { state ->
+            val isSingleImageOnly = state.clips.size == 1 && state.clips.first().isImage
+            val targetAudioDur = if (state.audioConfig.hasMusic) {
+                state.audioConfig.effectiveAudioDurationMs
+                    .coerceIn(MIN_IMAGE_DURATION_MS, MAX_IMAGE_DURATION_MS)
+            } else {
+                null
+            }
+
+            val updatedClips = state.clips.map { clip ->
+                if (clip.isImage) {
+                    if (isSingleImageOnly && targetAudioDur != null) {
+                        clip.copy(
+                            originalDurationMs = targetAudioDur,
+                            trimStartMs = 0L,
+                            trimEndMs = targetAudioDur,
+                            loopCount = 1,
+                            motionEffect = CameraMotionEffect.NONE
+                        )
+                    } else {
+                        clip.copy(motionEffect = CameraMotionEffect.NONE)
+                    }
+                } else {
+                    // Jangan potong, trim, atau ubah kelajuan klip video sedia ada.
+                    clip
+                }
+            }
+
+            state.copy(
+                clips = updatedClips,
+                aspectRatio = AspectRatioPreset.TIKTOK_9_16,
+                transitionConfig = state.transitionConfig.copy(
+                    endBehavior = VideoEndBehavior.FREEZE_FRAME,
+                    enableFreezeFrameZoom = false
+                ),
+                activeTemplateId = null,
+                currentPositionMs = 0L
+            )
+        }
+    }
+
     fun setClipLoopCount(clipId: String, loopCount: Int) {
         pausePlayback()
         updateProjectState(syncPreview = true) { state ->

@@ -193,6 +193,19 @@
   * **Buang Had 60 Saat Pada Gambar (`EditorViewModel.kt`):** Menaikkan had `updateImageDuration` kepada `1_800_000L` (30 minit) melalui pemalar `MAX_IMAGE_DURATION_MS` dan menambah fungsi `setFreezeFrameZoomEnabled(enabled: Boolean)`.
   * **Keserasian Pratonton & Draf (`PreviewPlayerController.kt`, `LivePreviewCanvas.kt`, `EditorScreen.kt`, `DraftStorageManager.kt`):** `LivePreviewCanvas` kini hanya melakukan zoom pada zon `FREEZE_FRAME` jika `enableFreezeFrameZoom == true` dan memaparkan lencana `STATIK` secara lalai (serta menyokong skrin penuh di `EditorScreen`). `PreviewPlayerController.currentTimelinePositionMs()` turut menyemak `audioPlayer.playbackState != Player.STATE_ENDED` supaya garis masa tidak tersangkut apabila durasi sebenar audio tamat sedikit lebih awal daripada metadata. `DraftStorageManager` menyimpan dan memuat medan `enableFreezeFrameZoom` dengan lalai `false` untuk draf lama.
 
+### [2026-12-22] Fasa 2: Pintasan "Gambar + Audio 9:16 Statik", Togol Zoom & Buang Had 30s Slider
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/ClipsTabPanel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/AudioTabPanel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/components/LivePreviewCanvas.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
+* **Butiran:**
+  * **Pintasan Satu Tekan (`EditorViewModel.kt`):** Menambah `applyStaticImageAudio916Preset()` untuk menetapkan nisbah skrin ke `TIKTOK_9_16`, mematikan gerakan kamera pada klip gambar (`NONE`), mengunci `endBehavior` ke `FREEZE_FRAME` statik (`enableFreezeFrameZoom = false`), mengosongkan `activeTemplateId` supaya gambar baharu tidak mewarisi kesan gerakan template lama, serta menyelaraskan tempoh gambar tunggal tepat dengan `effectiveAudioDurationMs` tanpa memotong atau mengubah klip video sedia ada. Menambah `matchImageDurationToAudio(clipId)`.
+  * **Buang Had 30s Slider & Togol Freeze Frame (`ClipsTabPanel.kt`):** Meluaskan julat atas *slider* tempoh gambar secara dinamik (`maxSliderMs` sehingga `1_800_000L` / 30 minit) supaya gambar panjang tidak terpotong kembali ke `30s`, menambah butang **Ikut Audio (MM:SS)** pada kad gambar, menambah kad **Pintasan 9:16 Gambar + Audio Statik**, dan menambah cip pilihan gaya sambungan *Freeze Frame* (**Statik (Disyorkan)** / **Slow Zoom**).
+  * **Pintasan di Tab Audio (`AudioTabPanel.kt`):** Menambah kad **Pintasan Gambar + Audio 9:16 Statik** di bawah maklumat audio yang memaparkan status aktif dan panjang audio berkesan.
+  * **Ketepatan Pratonton Mod FIT (`LivePreviewCanvas.kt`, `EditorScreen.kt`):** Menyambungkan semua negeri & *callback* Fasa 2 (termasuk pengiraan `isStatic916Ready`), serta membetulkan `LivePreviewCanvas.kt` supaya menghormati `CropScaleMode.FIT` (`ContentScale.Fit` / `RESIZE_MODE_FIT`) sama seperti `CropEffectBuilder.kt`.
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 > **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
@@ -207,9 +220,8 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Fasa 1 (`[build-apk]`):** Ekstrak `KlipSync_Fasa1_StaticDuration_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji 1 gambar + audio ~90 saat (statik penuh tanpa zoom) serta 1 video 45 saat + audio 20 saat (masa video kekal penuh).
+1. **Push & Bina Fasa 2 (`[build-apk]`):** Ekstrak `KlipSync_Fasa2_Static916Shortcut_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji pintasan **9:16 Gambar + Audio Statik** (tab Klip & tab Audio), *slider* tempoh gambar > 30 saat, togol **Statik / Slow Zoom**, mod **FIT**, serta pastikan klip video tidak terpotong.
 
 ### Dirancang & Dipersetujui
-1. **Fasa 2 — Pintasan "Gambar + Audio 9:16 Statik" & Buang Had 30s Slider:** Tambah butang pintas 9:16 statik ikut audio (tanpa memotong masa video), pilihan togol Zoom Freeze Frame, serta ubah suai *slider* tempoh gambar dalam `ClipsTabPanel.kt` supaya tidak mengunci semula gambar melebihi 30 saat. *(Fail sasaran sudah diterima: `ClipsTabPanel.kt`, `AudioTabPanel.kt`, `EditorViewModel.kt`, `EditorScreen.kt`, `LivePreviewCanvas.kt`.)*
-2. **Fasa 3 — Mampatan Pintar WhatsApp, Ketajaman 9:16 & Watchdog Dinamik:** Tambah profil mampatan WhatsApp pada `ExportConfig.kt`, aktifkan `customBitrateBps` dalam `VideoExporter.kt`, naikkan `maxLongEdge` 1080p menegak ke `1920` (kualiti JPEG/PNG lebih tajam), dan jadikan `startWatchdogJob` dinamik mengikut durasi projek. *(Fail sasaran sudah diterima: `ExportConfig.kt`, `VideoExporter.kt`, `CropEffectBuilder.kt`, `app/build.gradle.kts`.)*
-3. **Fasa 4 — Pilihan Pratetap dalam Dialog Eksport & Ujian WhatsApp Sebenar:** Tambah pilihan profil mampatan WhatsApp dan anggaran saiz fail (MB) dalam `ExportDialog.kt`, diikuti ujian sebenar hantar ke chat/Status WhatsApp di Android 13 (RMX3491).
+1. **Fasa 3 — Mampatan Pintar WhatsApp, Ketajaman 9:16 & Watchdog Dinamik:** Tambah profil mampatan WhatsApp pada `ExportConfig.kt`, aktifkan `customBitrateBps` dalam `VideoExporter.kt`, naikkan `maxLongEdge` 1080p menegak ke `1920` (kualiti JPEG/PNG lebih tajam), dan jadikan `startWatchdogJob` dinamik mengikut durasi projek. *(Fail sasaran sudah diterima: `ExportConfig.kt`, `VideoExporter.kt`, `CropEffectBuilder.kt`, `app/build.gradle.kts`.)*
+2. **Fasa 4 — Pilihan Pratetap dalam Dialog Eksport & Ujian WhatsApp Sebenar:** Tambah pilihan profil mampatan WhatsApp dan anggaran saiz fail (MB) dalam `ExportDialog.kt`, diikuti ujian sebenar hantar ke chat/Status WhatsApp di Android 13 (RMX3491).

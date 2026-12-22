@@ -239,6 +239,7 @@ fun LivePreviewCanvas(
             if (activeClip?.isImage == true && activeImageBitmap != null) {
                 val imgScale = if (
                     aspectRatio == AspectRatioPreset.ORIGINAL ||
+                    cropScaleMode == CropScaleMode.FIT ||
                     cropScaleMode == CropScaleMode.FIT_BLUR
                 ) {
                     ContentScale.Fit
@@ -277,6 +278,7 @@ fun LivePreviewCanvas(
                         view.player = videoPlayer
                         view.resizeMode = if (
                             aspectRatio == AspectRatioPreset.ORIGINAL ||
+                            cropScaleMode == CropScaleMode.FIT ||
                             cropScaleMode == CropScaleMode.FIT_BLUR
                         ) {
                             AspectRatioFrameLayout.RESIZE_MODE_FIT
