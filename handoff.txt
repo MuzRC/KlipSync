@@ -158,6 +158,18 @@
   * Menambah `MjpegAviTranscoder` untuk menukar klip `video/mjpeg` secara automatik ke MP4 sementara (`MediaCodec` H.264 + `MediaMuxer`) sebelum masuk ke `Media3 Transformer`, menyelesaikan ralat `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED (code=3003)` pada `DefaultDecoderFactory`.
   * Mengemas kini `VideoExporter.prepareCompressedClipsForExport` dan `cleanupTempExportFiles` untuk menyokong serta membersihkan fail sementara `export_mjpeg_*.mp4`.
 
+### [2026-12-29] Pembaikan AVI MJPEG v2: Media3 Extractor + EGL14 PTS + Audio AAC & Pratonton Pegun/Hitam
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/media/MjpegAviTranscoder.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/MjpegVideoRenderer.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
+  * `handoff.txt`
+* **Butiran:**
+  * **Pengesanan & Pembacaan AVI Guna Media3:** Menggantikan `android.media.MediaExtractor` (yang gagal membuka bekas AVI pada Realme RMX3491 lalu melangkau transcode dalam 64ms hingga ralat `code=3003`) dengan semakan pengepala `RIFF...AVI ` + Media3 `DefaultExtractorsFactory` & `DefaultDataSource`.
+  * **Pengekodan H.264 EGL14 Dengan Cap Masa Tepat:** Menggunakan `EGL14` + `GLES20` + `EGLExt.eglPresentationTimeANDROID` untuk mengekalkan `sampleTimeUs` asal setiap bingkai (selari dengan *trim* dan kelajuan asal), menapis paket `BUFFER_FLAG_CODEC_CONFIG`, dan menyokong pengekodan audio PCM (8-bit/16-bit) ke AAC atau salinan AAC sebelum `MediaMuxer.start()` dengan sandaran selamat ke video sahaja.
+  * **Pembaikan Pratonton Pegun & Skrin Hitam (`MjpegVideoRenderer`):** Menukar penyahkodan ke `ARGB_8888`, mematikan `inBitmap` secara automatik jika `BitmapFactory` memulangkan `null` (punca gambar pegun selepas bingkai pertama), melangkau bingkai padding kosong 0-bait, dan melukis semula bingkai terakhir serta-merta apabila `Surface` baharu disambung semula selepas dialog eksport ditutup.
+  * **Diagnostik & Kemajuan `VideoExporter`:** Menambah log `MJPEG_PROBE` / `CLIP_CHECK`, pemetaan kemajuan persediaan MJPEG (`2%–20%`) ke UI, serta menghalang jatuh semula secara senyap ke `Transformer` jika penukaran MJPEG gagal.
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 | Kategori Kemas Kini | Laluan Fail / Folder Terlibat | Cara Kemas Kini & Tag Commit Termux |
@@ -170,7 +182,9 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_FixMjpegAvi_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji pratonton serta eksport fail `FC_20261229171629.avi` menggunakan profil `WhatsApp Ringan 720p` (pastikan nisbah 16:9 jika mahu elak crop 9:16).
+1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_FixMjpegAvi_v2_final.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji:
+   * Pratonton main balik (`play/pause/seek`) fail `FC_20261229171629.avi` bergerak lancar (tidak pegun dan tidak menjadi hitam selepas dialog ditutup).
+   * Eksport fail `FC_20261229171629.avi` ke MP4 menggunakan profil `WhatsApp Ringan 720p` (pilih nisbah `16:9` jika mahu kekalkan paparan penuh dashcam).
 
 ### Dirancang & Dipersetujui
-* *(Sedia untuk pelarasan lanjut berdasarkan log Dev Log selepas ujian AVI dashcam.)*
+* *(Sedia untuk penalaan lanjut berdasarkan log Dev Log selepas ujian v2.)*

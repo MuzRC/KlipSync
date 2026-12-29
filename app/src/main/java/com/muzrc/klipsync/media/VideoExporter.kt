@@ -113,19 +113,28 @@ class VideoExporter(private val context: Context) {
                 "STEP",
                 "Menyediakan klip/gambar input (shortEdge=$shortEdge, maxLongEdge=$maxLongEdge, lossless=$preferLosslessImageInput)..."
             )
+            var preparedStartPct = 3
             val preparedClips = prepareCompressedClipsForExport(
                 clips = state.clips,
                 targetShortEdge = shortEdge,
                 targetFps = effectiveFps,
                 targetVideoBitrateBps = targetBitrate,
+                timelineDurationMs = state.finalTimelineDurationMs,
                 maxLongEdge = maxLongEdge,
                 aspectRatio = state.aspectRatio,
                 cropScaleMode = state.cropScaleMode,
-                preferLosslessPng = preferLosslessImageInput
+                preferLosslessPng = preferLosslessImageInput,
+                onPrepareProgress = { pct ->
+                    val clamped = pct.coerceIn(2, 20)
+                    if (clamped > preparedStartPct) {
+                        preparedStartPct = clamped
+                    }
+                    trySend(ExportState.Exporting(clamped, ExportStage.PREPARING))
+                }
             )
             val safeState = state.copy(clips = preparedClips)
 
-            send(ExportState.Exporting(3, ExportStage.ENCODING))
+            send(ExportState.Exporting(preparedStartPct.coerceAtLeast(3), ExportStage.ENCODING))
 
             val sequences = mutableListOf<EditedMediaItemSequence>()
 
@@ -186,6 +195,7 @@ class VideoExporter(private val context: Context) {
                 "TRANSFORMER",
                 "Memulakan Transformer.start() (bitrate=${targetBitrate}bps, timeout=${totalWatchdogTimeoutMs / 1000L}s)..."
             )
+            val encodeBasePct = preparedStartPct.coerceIn(4, 20)
             val exportSuccess = withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine<Result<Unit>> { continuation ->
                     var transformerRef: Transformer? = null
@@ -240,7 +250,7 @@ class VideoExporter(private val context: Context) {
 
                         val progressHolder = ProgressHolder()
                         progressJob = launch {
-                            var lastReportedPercent = 4
+                            var lastReportedPercent = encodeBasePct
                             var lastProgressChangeRealtimeMs = SystemClock.elapsedRealtime()
                             var lastFileSizeBytes = 0L
 
@@ -251,7 +261,9 @@ class VideoExporter(private val context: Context) {
                                 try {
                                     val progressState = transformer.getProgress(progressHolder)
                                     if (progressState == Transformer.PROGRESS_STATE_AVAILABLE) {
-                                        val p = progressHolder.progress.coerceIn(4, 98)
+                                        val mapped = encodeBasePct +
+                                            ((progressHolder.progress.coerceIn(0, 100) * (98 - encodeBasePct)) / 100)
+                                        val p = mapped.coerceIn(encodeBasePct, 98)
                                         if (p > currentPercent) {
                                             currentPercent = p
                                             lastProgressChangeRealtimeMs = now
@@ -264,8 +276,8 @@ class VideoExporter(private val context: Context) {
                                 if (curSize > lastFileSizeBytes) {
                                     lastFileSizeBytes = curSize
                                     lastProgressChangeRealtimeMs = now
-                                    if (currentPercent < 15) {
-                                        currentPercent = (currentPercent + 1).coerceAtMost(15)
+                                    if (currentPercent < (encodeBasePct + 10).coerceAtMost(28)) {
+                                        currentPercent = (currentPercent + 1).coerceAtMost(28)
                                     }
                                 }
 
@@ -274,7 +286,7 @@ class VideoExporter(private val context: Context) {
                                     trySend(
                                         ExportState.Exporting(lastReportedPercent, ExportStage.ENCODING)
                                     )
-                                } else if (lastReportedPercent < 8 && (now - lastProgressChangeRealtimeMs) > 2000L) {
+                                } else if (lastReportedPercent < encodeBasePct + 4 && (now - lastProgressChangeRealtimeMs) > 2000L) {
                                     lastReportedPercent += 1
                                     trySend(
                                         ExportState.Exporting(lastReportedPercent, ExportStage.ENCODING)
@@ -340,7 +352,7 @@ class VideoExporter(private val context: Context) {
                             transformerRef = null
                         }
 
-                        trySend(ExportState.Exporting(4, ExportStage.ENCODING))
+                        trySend(ExportState.Exporting(encodeBasePct, ExportStage.ENCODING))
                         transformer.start(composition, tempOutputFile.absolutePath)
                     } catch (t: Throwable) {
                         progressJob?.cancel()
@@ -426,7 +438,7 @@ class VideoExporter(private val context: Context) {
             ExportDebugLogger.logError("OOM", "OutOfMemoryError semasa eksport", oom)
             send(
                 ExportState.Error(
-                    message = "Memori telefon tidak mencukupi. Sila pilih resolusi 720p HD atau kurangkan bilangan gambar.",
+                    message = "Memori telefon tidak mencukupi. Sila pilih 720p HD atau kurangkan bilangan gambar.",
                     errorCode = ExportErrorCode.OOM
                 )
             )
@@ -463,32 +475,47 @@ class VideoExporter(private val context: Context) {
         targetShortEdge: Int,
         targetFps: Int,
         targetVideoBitrateBps: Int,
+        timelineDurationMs: Long,
         maxLongEdge: Int,
         aspectRatio: AspectRatioPreset,
         cropScaleMode: CropScaleMode,
-        preferLosslessPng: Boolean
+        preferLosslessPng: Boolean,
+        onPrepareProgress: ((Int) -> Unit)? = null
     ): List<VideoClip> = withContext(Dispatchers.IO) {
         val cachedByUri = mutableMapOf<String, PreparedExportImage>()
 
         clips.map { clip ->
             val key = clip.uri.toString()
             if (!clip.isImage) {
-                if (MjpegAviTranscoder.isMjpegVideoClip(context, clip.uri, clip.mimeType)) {
+                val isMjpeg = MjpegAviTranscoder.isMjpegVideoClip(context, clip.uri, clip.mimeType)
+                if (isMjpeg) {
                     val prepared = cachedByUri.getOrPut(key) {
+                        ExportDebugLogger.log(
+                            "CLIP_CHECK",
+                            "Klip video dikesan sebagai AVI/MJPEG -> menukar ke MP4 sementara..."
+                        )
                         val transcodedUri = MjpegAviTranscoder.transcodeToMp4(
                             context = context,
                             sourceUri = clip.uri,
                             targetShortEdge = targetShortEdge,
                             targetFps = targetFps,
-                            videoBitrateBps = max(targetVideoBitrateBps * 2, 2_500_000)
+                            videoBitrateBps = max(targetVideoBitrateBps * 2, 2_500_000),
+                            estimatedDurationMs = timelineDurationMs,
+                            onProgress = onPrepareProgress
+                        ) ?: throw IllegalStateException(
+                            "Gagal menukar klip AVI MJPEG ke MP4 sementara. Semak tab Dev Log untuk butiran."
                         )
                         PreparedExportImage(
-                            uri = transcodedUri ?: clip.uri,
-                            mimeType = if (transcodedUri != null) MimeTypes.VIDEO_MP4 else clip.mimeType
+                            uri = transcodedUri,
+                            mimeType = MimeTypes.VIDEO_MP4
                         )
                     }
                     clip.copy(uri = prepared.uri, mimeType = prepared.mimeType)
                 } else {
+                    ExportDebugLogger.log(
+                        "CLIP_CHECK",
+                        "Klip video bukan MJPEG (mime=${clip.mimeType}) -> terus ke Transformer"
+                    )
                     clip
                 }
             } else {

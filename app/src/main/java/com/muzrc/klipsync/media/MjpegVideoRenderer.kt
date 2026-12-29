@@ -3,6 +3,7 @@ package com.muzrc.klipsync.media
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Handler
@@ -20,6 +21,7 @@ import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.video.VideoRendererEventListener
+import com.muzrc.klipsync.util.ExportDebugLogger
 import java.nio.ByteBuffer
 
 @OptIn(UnstableApi::class)
@@ -45,7 +47,11 @@ class MjpegVideoRenderer(
     private var lastFrameDrawRealtimeMs = 0L
 
     private var scratchBuffer = ByteArray(0)
-    private var reusableBitmap: Bitmap? = null
+    private var lastRenderedBitmap: Bitmap? = null
+    private var hasValidDecodedFrame = false
+    private var allowInBitmapReuse = true
+    private var decodeErrorCount = 0
+    private var surfaceErrorCount = 0
 
     override fun getName(): String = RENDERER_NAME
 
@@ -70,8 +76,17 @@ class MjpegVideoRenderer(
             if (outputSurface !== newSurface) {
                 outputSurface = newSurface
                 renderedFirstFrame = false
-                if (newSurface != null && reportedWidth > 0 && reportedHeight > 0) {
-                    eventDispatcher.videoSizeChanged(VideoSize(reportedWidth, reportedHeight))
+                if (newSurface != null && newSurface.isValid) {
+                    if (reportedWidth > 0 && reportedHeight > 0) {
+                        eventDispatcher.videoSizeChanged(VideoSize(reportedWidth, reportedHeight))
+                    }
+                    val cachedBmp = lastRenderedBitmap
+                    if (hasValidDecodedFrame && cachedBmp != null && !cachedBmp.isRecycled) {
+                        if (drawBitmapToSurface(newSurface, cachedBmp)) {
+                            renderedFirstFrame = true
+                            eventDispatcher.renderedFirstFrame(newSurface)
+                        }
+                    }
                 }
             }
         } else {
@@ -89,6 +104,8 @@ class MjpegVideoRenderer(
         reportedWidth = 0
         reportedHeight = 0
         lastFrameDrawRealtimeMs = 0L
+        decodeErrorCount = 0
+        surfaceErrorCount = 0
     }
 
     override fun onPositionReset(positionUs: Long, joining: Boolean) {
@@ -116,6 +133,7 @@ class MjpegVideoRenderer(
     override fun onReset() {
         recycleBitmap()
         scratchBuffer = ByteArray(0)
+        allowInBitmapReuse = true
     }
 
     override fun isReady(): Boolean = renderedFirstFrame || hasPendingFrame || isSourceReady()
@@ -123,57 +141,71 @@ class MjpegVideoRenderer(
     override fun isEnded(): Boolean = inputStreamEnded && !hasPendingFrame
 
     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
-        if (inputStreamEnded && !hasPendingFrame) return
+        var iterations = 0
+        while (iterations < MAX_ITERATIONS_PER_RENDER) {
+            iterations++
+            if (inputStreamEnded && !hasPendingFrame) return
 
-        if (!hasPendingFrame && !inputStreamEnded) {
-            val formatHolder = getFormatHolder()
-            inputBuffer.clear()
-            when (readSource(formatHolder, inputBuffer, 0)) {
-                C.RESULT_FORMAT_READ -> {
-                    val fmt = formatHolder.format
-                    if (fmt != null) onInputFormatRead(fmt)
+            if (!hasPendingFrame && !inputStreamEnded) {
+                val formatHolder = getFormatHolder()
+                inputBuffer.clear()
+                when (readSource(formatHolder, inputBuffer, 0)) {
+                    C.RESULT_FORMAT_READ -> {
+                        val fmt = formatHolder.format
+                        if (fmt != null) onInputFormatRead(fmt)
+                        continue
+                    }
+                    C.RESULT_BUFFER_READ -> {
+                        if (inputBuffer.isEndOfStream) {
+                            inputStreamEnded = true
+                            return
+                        }
+                        inputBuffer.flip()
+                        val remaining = inputBuffer.data?.remaining() ?: 0
+                        if (remaining < 4) {
+                            continue
+                        }
+                        hasPendingFrame = true
+                    }
+                    C.RESULT_NOTHING_READ -> return
+                }
+            }
+
+            if (!hasPendingFrame) return
+
+            val surface = outputSurface
+            val isStarted = getState() == Renderer.STATE_STARTED
+
+            if (!renderedFirstFrame) {
+                if (surface != null && surface.isValid) {
+                    decodeAndDrawFrame(surface)
+                    hasPendingFrame = false
+                }
+                return
+            }
+
+            if (!isStarted) return
+
+            val frameTimeUs = inputBuffer.timeUs
+            if (frameTimeUs != C.TIME_UNSET) {
+                val earlyUs = frameTimeUs - positionUs
+                if (earlyUs > MAX_EARLY_US) {
                     return
                 }
-                C.RESULT_BUFFER_READ -> {
-                    if (inputBuffer.isEndOfStream) {
-                        inputStreamEnded = true
-                        return
-                    }
-                    inputBuffer.flip()
-                    hasPendingFrame = true
+                val nowMs = SystemClock.elapsedRealtime()
+                if (earlyUs < -MAX_LATE_DROP_US && (nowMs - lastFrameDrawRealtimeMs) < FORCE_RENDER_INTERVAL_MS) {
+                    decoderCounters.droppedBufferCount++
+                    hasPendingFrame = false
+                    continue
                 }
-                C.RESULT_NOTHING_READ -> return
             }
-        }
 
-        if (!hasPendingFrame) return
-
-        val surface = outputSurface
-        val earlyUs = inputBuffer.timeUs - positionUs
-        val isStarted = getState() == Renderer.STATE_STARTED
-
-        if (!renderedFirstFrame) {
             if (surface != null && surface.isValid) {
                 decodeAndDrawFrame(surface)
-                hasPendingFrame = false
             }
-            return
-        }
-
-        if (!isStarted) return
-        if (earlyUs > MAX_EARLY_US) return
-
-        val nowMs = SystemClock.elapsedRealtime()
-        if (earlyUs < -MAX_LATE_DROP_US && (nowMs - lastFrameDrawRealtimeMs) < FORCE_RENDER_INTERVAL_MS) {
-            decoderCounters.droppedBufferCount++
             hasPendingFrame = false
             return
         }
-
-        if (surface != null && surface.isValid) {
-            decodeAndDrawFrame(surface)
-        }
-        hasPendingFrame = false
     }
 
     private fun onInputFormatRead(format: Format) {
@@ -204,7 +236,18 @@ class MjpegVideoRenderer(
         val jpegLength = prepareJpegBytesWithDht(data, length)
         if (jpegLength <= 0) return
 
-        val bitmap = decodeReusableBitmap(scratchBuffer, jpegLength) ?: return
+        val bitmap = decodeFrameBitmap(scratchBuffer, jpegLength)
+        if (bitmap == null) {
+            decodeErrorCount++
+            if (decodeErrorCount == 1) {
+                ExportDebugLogger.log(
+                    "MJPEG_PREVIEW",
+                    "Gagal menyahkod bingkai MJPEG (len=$length, jpegLen=$jpegLength)"
+                )
+            }
+            return
+        }
+
         if (bitmap.width > 0 && bitmap.height > 0 &&
             (bitmap.width != reportedWidth || bitmap.height != reportedHeight)
         ) {
@@ -213,21 +256,10 @@ class MjpegVideoRenderer(
             eventDispatcher.videoSizeChanged(VideoSize(reportedWidth, reportedHeight))
         }
 
-        var canvas: Canvas? = null
-        try {
-            canvas = surface.lockCanvas(null)
-            if (canvas != null) {
-                destRect.set(0, 0, canvas.width, canvas.height)
-                canvas.drawBitmap(bitmap, null, destRect, drawPaint)
-            }
-        } catch (_: Exception) {
-            return
-        } finally {
-            if (canvas != null) {
-                runCatching { surface.unlockCanvasAndPost(canvas) }
-            }
-        }
+        val drawn = drawBitmapToSurface(surface, bitmap)
+        if (!drawn) return
 
+        hasValidDecodedFrame = true
         decoderCounters.renderedOutputBufferCount++
         lastFrameDrawRealtimeMs = SystemClock.elapsedRealtime()
 
@@ -237,34 +269,79 @@ class MjpegVideoRenderer(
         }
     }
 
-    private fun decodeReusableBitmap(bytes: ByteArray, length: Int): Bitmap? {
-        val opts = BitmapFactory.Options().apply {
-            inMutable = true
-            inPreferredConfig = Bitmap.Config.RGB_565
-            val candidate = reusableBitmap
-            if (candidate != null && !candidate.isRecycled) {
-                inBitmap = candidate
+    private fun drawBitmapToSurface(surface: Surface, bitmap: Bitmap): Boolean {
+        if (!surface.isValid || bitmap.isRecycled) return false
+        var canvas: Canvas? = null
+        return try {
+            canvas = surface.lockCanvas(null)
+            if (canvas != null) {
+                canvas.drawColor(Color.BLACK)
+                destRect.set(0, 0, canvas.width, canvas.height)
+                canvas.drawBitmap(bitmap, null, destRect, drawPaint)
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            surfaceErrorCount++
+            if (surfaceErrorCount == 1) {
+                ExportDebugLogger.log(
+                    "MJPEG_PREVIEW",
+                    "Ralat lockCanvas pada permukaan pratonton: ${e.javaClass.simpleName}: ${e.message}"
+                )
+            }
+            false
+        } finally {
+            if (canvas != null) {
+                runCatching { surface.unlockCanvasAndPost(canvas) }
+            }
+        }
+    }
+
+    private fun decodeFrameBitmap(bytes: ByteArray, length: Int): Bitmap? {
+        if (allowInBitmapReuse) {
+            val candidate = lastRenderedBitmap
+            if (candidate != null && !candidate.isRecycled && candidate.isMutable) {
+                val reuseOpts = BitmapFactory.Options().apply {
+                    inMutable = true
+                    inSampleSize = 1
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inBitmap = candidate
+                }
+                val reused = try {
+                    BitmapFactory.decodeByteArray(bytes, 0, length, reuseOpts)
+                } catch (_: IllegalArgumentException) {
+                    null
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+                if (reused != null) {
+                    if (lastRenderedBitmap !== reused) {
+                        val old = lastRenderedBitmap
+                        lastRenderedBitmap = reused
+                        if (old != null && !old.isRecycled) old.recycle()
+                    }
+                    return reused
+                }
+                allowInBitmapReuse = false
             }
         }
 
+        val freshOpts = BitmapFactory.Options().apply {
+            inMutable = true
+            inSampleSize = 1
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
         return try {
-            BitmapFactory.decodeByteArray(bytes, 0, length, opts)?.also { decoded ->
-                if (reusableBitmap !== decoded) {
-                    recycleBitmap()
-                    reusableBitmap = decoded
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, length, freshOpts)
+            if (decoded != null) {
+                val old = lastRenderedBitmap
+                lastRenderedBitmap = decoded
+                if (old != null && old !== decoded && !old.isRecycled) {
+                    old.recycle()
                 }
             }
-        } catch (_: IllegalArgumentException) {
-            recycleBitmap()
-            val fallbackOpts = BitmapFactory.Options().apply {
-                inMutable = true
-                inPreferredConfig = Bitmap.Config.RGB_565
-            }
-            runCatching {
-                BitmapFactory.decodeByteArray(bytes, 0, length, fallbackOpts)?.also { decoded ->
-                    reusableBitmap = decoded
-                }
-            }.getOrNull()
+            decoded
         } catch (_: OutOfMemoryError) {
             recycleBitmap()
             null
@@ -280,55 +357,13 @@ class MjpegVideoRenderer(
         buffer.get(scratchBuffer, 0, length)
         buffer.position(oldPos)
 
-        if (length < 4 || scratchBuffer[0] != 0xFF.toByte() || scratchBuffer[1] != 0xD8.toByte()) {
-            return length
-        }
-
-        var idx = 2
-        var hasDht = false
-        var sosOffset = -1
-
-        while (idx + 1 < length) {
-            if (scratchBuffer[idx] != 0xFF.toByte()) {
-                idx++
-                continue
-            }
-            while (idx + 1 < length && scratchBuffer[idx + 1] == 0xFF.toByte()) {
-                idx++
-            }
-            if (idx + 1 >= length) break
-            val marker = scratchBuffer[idx + 1].toInt() and 0xFF
-            if (marker == 0xC4) {
-                hasDht = true
-                break
-            }
-            if (marker == 0xDA) {
-                sosOffset = idx
-                break
-            }
-            if (marker == 0xD9) break
-            if (marker == 0x01 || marker in 0xD0..0xD8) {
-                idx += 2
-                continue
-            }
-            if (idx + 3 >= length) break
-            val segLen = ((scratchBuffer[idx + 2].toInt() and 0xFF) shl 8) or
-                (scratchBuffer[idx + 3].toInt() and 0xFF)
-            if (segLen < 2) break
-            idx += 2 + segLen
-        }
-
-        if (hasDht || sosOffset <= 0) return length
-
-        val tailLen = length - sosOffset
-        System.arraycopy(scratchBuffer, sosOffset, scratchBuffer, sosOffset + STANDARD_MJPEG_DHT.size, tailLen)
-        System.arraycopy(STANDARD_MJPEG_DHT, 0, scratchBuffer, sosOffset, STANDARD_MJPEG_DHT.size)
-        return length + STANDARD_MJPEG_DHT.size
+        return injectDhtInPlace(scratchBuffer, length)
     }
 
     private fun recycleBitmap() {
-        val bmp = reusableBitmap
-        reusableBitmap = null
+        val bmp = lastRenderedBitmap
+        lastRenderedBitmap = null
+        hasValidDecodedFrame = false
         if (bmp != null && !bmp.isRecycled) {
             bmp.recycle()
         }
@@ -340,9 +375,76 @@ class MjpegVideoRenderer(
         const val MIME_VIDEO_MJPEG = "video/mjpeg"
         const val MIME_VIDEO_X_MJPEG = "video/x-motion-jpeg"
 
+        private const val MAX_ITERATIONS_PER_RENDER = 4
         private const val MAX_EARLY_US = 15_000L
         private const val MAX_LATE_DROP_US = 120_000L
         private const val FORCE_RENDER_INTERVAL_MS = 450L
+
+        internal fun injectDhtInPlace(buf: ByteArray, rawLength: Int): Int {
+            if (rawLength < 4) return 0
+
+            var soiOffset = -1
+            val searchLimit = minOf(rawLength - 2, 64)
+            var s = 0
+            while (s <= searchLimit) {
+                if (buf[s] == 0xFF.toByte() && buf[s + 1] == 0xD8.toByte()) {
+                    soiOffset = s
+                    break
+                }
+                s++
+            }
+            if (soiOffset < 0) return rawLength
+
+            val length = if (soiOffset > 0) {
+                val trimmed = rawLength - soiOffset
+                System.arraycopy(buf, soiOffset, buf, 0, trimmed)
+                trimmed
+            } else {
+                rawLength
+            }
+
+            var idx = 2
+            var hasDht = false
+            var sosOffset = -1
+
+            while (idx + 1 < length) {
+                if (buf[idx] != 0xFF.toByte()) {
+                    idx++
+                    continue
+                }
+                while (idx + 1 < length && buf[idx + 1] == 0xFF.toByte()) {
+                    idx++
+                }
+                if (idx + 1 >= length) break
+                val marker = buf[idx + 1].toInt() and 0xFF
+                if (marker == 0xC4) {
+                    hasDht = true
+                    break
+                }
+                if (marker == 0xDA) {
+                    sosOffset = idx
+                    break
+                }
+                if (marker == 0xD9) break
+                if (marker == 0x01 || marker in 0xD0..0xD8) {
+                    idx += 2
+                    continue
+                }
+                if (idx + 3 >= length) break
+                val segLen = ((buf[idx + 2].toInt() and 0xFF) shl 8) or
+                    (buf[idx + 3].toInt() and 0xFF)
+                if (segLen < 2) break
+                idx += 2 + segLen
+            }
+
+            if (hasDht || sosOffset <= 0) return length
+            if (buf.size < length + STANDARD_MJPEG_DHT.size) return length
+
+            val tailLen = length - sosOffset
+            System.arraycopy(buf, sosOffset, buf, sosOffset + STANDARD_MJPEG_DHT.size, tailLen)
+            System.arraycopy(STANDARD_MJPEG_DHT, 0, buf, sosOffset, STANDARD_MJPEG_DHT.size)
+            return length + STANDARD_MJPEG_DHT.size
+        }
 
         internal val STANDARD_MJPEG_DHT = byteArrayOf(
             0xFF.toByte(), 0xC4.toByte(), 0x01, 0xA2.toByte(),
