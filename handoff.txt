@@ -161,7 +161,7 @@
 * **Butiran:**
   * Menukar `MediaExtractor` sistem kepada Media3 `DefaultExtractorsFactory` + `DefaultDataSource` serta pengekodan H.264 menerusi `EGL14` + `EGLExt.eglPresentationTimeANDROID`, menyelesaikan ralat `code=3003`.
 
-### [2026-12-29] Pembaikan AVI MJPEG v3: Selesai Eksport Sangkut 20%, Pratonton Pegun & Skrin Hitam
+### [2026-12-29] Pembaikan AVI MJPEG v3: Selesai Eksport Sangkut 20%, Pratonton Pegun & Skrin Hitam *(DISAHKAN BERJAYA)*
 * **Fail terlibat:**
   * `app/src/main/java/com/muzrc/klipsync/media/MjpegAviTranscoder.kt`
   * `app/src/main/java/com/muzrc/klipsync/media/MjpegVideoRenderer.kt`
@@ -171,9 +171,14 @@
   * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
   * `handoff.txt`
 * **Butiran:**
-  * **Eksport MJPEG Laju & Jujur (`MjpegAviTranscoder` & `VideoExporter`):** Menukar tamat masa `drain` semasa mengekod kepada `0L` (buang tidur 10ms per bingkai/ketulan audio), melaras bitrate AAC kepada `24 kbps` untuk audio dashcam `8000 Hz mono` dengan had cubaan & pemulaan muxer video-sahaja automatik jika audio tersangkut, mengira kemajuan mengikut bait fail (`2%–48%` MJPEG -> `48%–98%` Transformer), menambah log berkala setiap 3 saat dan pengawal gelung pembaca.
-  * **Pratonton Lancar Tanpa Pegun (`LivePreviewCanvas`, `PreviewPlayerController`, `MjpegVideoRenderer`):** Menukar `PlayerView` (`SurfaceView`) kepada `AspectRatioFrameLayout` + `TextureView` dan hanya mengemas kini `ColorMatrixColorFilter` apabila tetapan warna berubah (bukan setiap 55ms); membaiki gelung `seekTo` berulang dalam `tickSync()` (`!videoPlayer.playWhenReady`); melangkau `ClippingConfiguration` untuk klip tidak dipotong; serta melonggarkan had paksa lukis bingkai `MjpegVideoRenderer` (`80ms`).
-  * **Pemulihan Skrin Hitam Selepas Eksport (`PreviewPlayerController` & `EditorViewModel`):** Menambah `stopForExport()` dan `restoreAfterExport()` supaya `videoPlayer.prepare()` wajib dijalankan semula selepas eksport selesai, gagal, atau dibatalkan.
+  * Menyelesaikan isu sangkut 20% (zero-wait drain + bitrate AAC 24kbps untuk 8kHz mono + kemajuan jujur mengikut bait fail `2%–48%`), pratonton pegun (`TextureView` + `ColorMatrixColorFilter` bersyarat + pembaikan gelung `seekTo`), dan skrin hitam selepas eksport (`stopForExport`/`restoreAfterExport`). Ujian pada fail AVI dashcam disahkan berjaya.
+
+### [2026-12-29] Penambahan Template Terbina Dalam "Ori 16:9 (Asal)"
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/model/VideoTemplate.kt`
+  * `handoff.txt`
+* **Butiran:**
+  * Menambah template terbina dalam `ori_16_9_clean` (**Ori 16:9 (Asal)**) di kedudukan teratas `VideoTemplatePresets.builtInTemplates` (nisbah `YOUTUBE_16_9`, mod `CropScaleMode.FIT`, warna `ColorFilterPreset.NONE` asal, `JoinMode.SEQUENTIAL`, `TransitionType.NONE`, `CameraMotionEffect.NONE`, laju `1.0x Normal`, kategori `VLOG_CLEAN`).
 
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
@@ -187,9 +192,7 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_FixMjpegAvi_v3_final.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji:
-   * Pratonton main balik fail `FC_20261229171629.avi` bergerak lancar (tidak pegun) dan pulih semula dengan gambar selepas eksport selesai atau dibatalkan.
-   * Eksport penuh ke MP4 menggunakan profil `WhatsApp Ringan 720p` (nisbah `16:9`) berjalan lancar hingga disimpan ke Galeri.
+1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_TemplateOri169_v2.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan semak template **Ori 16:9 (Asal)** di tab **Template** (kategori **Semua** dan **Vlog & Santai**).
 
 ### Dirancang & Dipersetujui
-* *(Sedia untuk penalaan lanjut berdasarkan hasil ujian v3 & Dev Log.)*
+* *(Tiada tugasan tertunggak buat masa ini.)*

@@ -30,6 +30,31 @@ object VideoTemplatePresets {
 
     val builtInTemplates: List<VideoTemplate> = listOf(
         VideoTemplate(
+            id = "ori_16_9_clean",
+            name = "Ori 16:9 (Asal)",
+            subtitle = "Skrin lebar 16:9 tulen tanpa potong tepi, warna asal, tanpa transisi dan tanpa gerak kamera—sesuai untuk dashcam atau rakaman asal.",
+            category = TemplateCategory.VLOG_CLEAN,
+            badgeText = "16:9 • Ori Asal",
+            aspectRatio = AspectRatioPreset.YOUTUBE_16_9,
+            cropScaleMode = CropScaleMode.FIT,
+            colorConfig = ColorFilterConfig(
+                preset = ColorFilterPreset.NONE,
+                brightness = 0.0f,
+                contrast = 1.0f,
+                saturation = 1.0f
+            ),
+            transitionConfig = TransitionConfig(
+                joinMode = JoinMode.SEQUENTIAL,
+                transitionType = TransitionType.NONE,
+                durationMs = 0L,
+                endBehavior = VideoEndBehavior.FREEZE_FRAME,
+                enableFreezeFrameZoom = false
+            ),
+            motionEffect = CameraMotionEffect.NONE,
+            motionIntensity = 0.05f,
+            clipSpeed = 1.0f
+        ),
+        VideoTemplate(
             id = "tiktok_cinematic_warm",
             name = "TikTok Sinematik Hangat",
             subtitle = "Tona hangat filem dengan zoom perlahan dan transisi larut lembut untuk kandungan bercerita.",
