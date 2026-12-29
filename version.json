@@ -1,8 +1,8 @@
 {
-  "latestVersion": "2.0.3",
-  "versionCode": 203,
-  "releaseNotes": "- Membaiki masalah paparan video terhenti semasa proses eksport.\n- Menyelesaikan isu skrin pratonton menjadi beku atau hitam.\n- Penambahbaikan kestabilan aplikasi secara keseluruhan.",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v2.0.3/KlipSync-v2.0.3-signed.apk",
+  "latestVersion": "2.0.5",
+  "versionCode": 205,
+  "releaseNotes": "- Menambah templat video bersih nisbah 16:9 yang baharu secara terus dalam aplikasi.\n- Kemas kini prestasi aplikasi kepada versi terkini (v2.0.3) untuk pengalaman yang lebih lancar.",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v2.0.5/KlipSync-v2.0.5-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
