@@ -96,8 +96,8 @@ object SharpenEffectBuilder {
                 GLES20.glUseProgram(0)
             } catch (e: VideoFrameProcessingException) {
                 throw e
-            } catch (t: Throwable) {
-                throw VideoFrameProcessingException.from(t)
+            } catch (e: Exception) {
+                throw VideoFrameProcessingException.from(e)
             }
         }
 

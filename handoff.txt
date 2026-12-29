@@ -174,6 +174,12 @@
   * **Kawalan UI & Draf:** Menambah medan `sharpness` (`0%–100%`) pada `ColorFilterConfig`, slider **Ketajaman (Sharpness)** dalam `ColorTabPanel`, kawalan `setSharpness()` dalam `EditorViewModel`, sambungan di `EditorScreen`, dan simpan/muat dalam `DraftStorageManager`.
   * **Profil "Tajam HD (Kualiti Tinggi)" & Bitrate Perantaraan Dashcam:** Menambah `ExportQualityProfile.SHARP_HD` (`11 Mbps` 1080p / `6.5 Mbps` 720p VBR selamat, input gambar lossless) serta menaikkan bitrate penukaran perantaraan AVI MJPEG kepada `6–14 Mbps` supaya butiran asal dashcam kekal terpelihara sebelum masuk ke `Transformer`.
 
+### [2026-12-29] Pembaikan Ralat Kompilasi `SharpenEffectBuilder.kt` (`compileReleaseKotlin`)
+* **Fail terlibat:**
+  * `app/src/main/java/com/muzrc/klipsync/media/SharpenEffectBuilder.kt`
+  * `handoff.txt`
+* **Butiran:** Menukar blok `catch (t: Throwable)` kepada `catch (e: Exception)` dalam `SharpenGlShaderProgram.drawFrame()` supaya serasi dengan tandatangan `VideoFrameProcessingException.from(Exception)` pada Media3 (membaiki ralat kompilasi baris 100: `Argument type mismatch: actual type is 'kotlin.Throwable', but 'java.lang.Exception' was expected`).
+
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
 | Kategori Kemas Kini | Laluan Fail / Folder Terlibat | Cara Kemas Kini & Tag Commit Termux |
@@ -186,9 +192,10 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_SharpHD_v2.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji:
+1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_FixSharpenCompile_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, sahkan tugas `:app:compileReleaseKotlin` & `assembleRelease` lulus sepenuhnya, dan pasang APK v2.0.7+.
+2. **Ujian Ketajaman & Kualiti Eksport:**
    * Laraskan slider **Ketajaman (Sharpness)** di tab **Warna** (cadangan `40%–55%` untuk dashcam).
    * Pilih profil **`Tajam HD (Kualiti Tinggi)`** dalam dialog Eksport dan semak ketajaman serta saiz video MP4 hasil eksport di Galeri.
 
 ### Dirancang & Dipersetujui
-* *(Sedia untuk penalaan lanjut berdasarkan hasil ujian ketajaman & kualiti video.)*
+* *(Sedia untuk penalaan lanjut berdasarkan hasil ujian ketajaman & kualiti video selepas APK dipasang.)*
