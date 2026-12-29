@@ -1,8 +1,8 @@
 {
-  "latestVersion": "2.0.5",
-  "versionCode": 205,
-  "releaseNotes": "- Menambah templat video bersih nisbah 16:9 yang baharu secara terus dalam aplikasi.\n- Kemas kini prestasi aplikasi kepada versi terkini (v2.0.3) untuk pengalaman yang lebih lancar.",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v2.0.5/KlipSync-v2.0.5-signed.apk",
+  "latestVersion": "2.0.8",
+  "versionCode": 208,
+  "releaseNotes": "- Memperbaiki ralat aplikasi yang sering berlaku ketika proses suntingan imej atau video.\n- Menambah kesan ketajaman grafik (sharpness) yang dikuasakan oleh GPU untuk paparan visual yang lebih jelas.\n- Memperkenalkan profil eksport baharu \"Sharp HD\" untuk kualiti video definisi tinggi yang lebih tajam.\n- Meningkatkan kualiti kadar bit (bitrate) MJPEG untuk rakaman video yang lebih lancar dan berkualiti tinggi.\n- Kemas kini aplikasi ke versi 2.0.5 bagi memastikan prestasi yang lebih stabil.",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v2.0.8/KlipSync-v2.0.8-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
