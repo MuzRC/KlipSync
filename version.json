@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.9.9",
-  "versionCode": 199,
-  "releaseNotes": "- Kini anda boleh melihat pratonton dan mengeksport video dashcam format AVI MJPEG dengan mudah.\n- Kemaskini aplikasi kepada versi 1.9.6 untuk prestasi yang lebih baik.",
-  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v1.9.9/KlipSync-v1.9.9-signed.apk",
+  "latestVersion": "2.0.1",
+  "versionCode": 201,
+  "releaseNotes": "- Membaiki masalah paparan pratonton yang kerap terhenti secara tiba-tiba.\n- Menyelesaikan isu main balik video dan fail media tertentu agar berfungsi dengan lancar.\n- Kemas kini aplikasi kepada versi terkini (",
+  "downloadUrl": "https://github.com/MuzRC/KlipSync/releases/download/v2.0.1/KlipSync-v2.0.1-signed.apk",
   "patchVersion": 0,
   "patchMinVersionCode": 170,
   "patchNotes": "",
