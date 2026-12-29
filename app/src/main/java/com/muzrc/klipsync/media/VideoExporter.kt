@@ -111,11 +111,13 @@ class VideoExporter(private val context: Context) {
             val maxLongEdge = computeMaxImageLongEdge(shortEdge)
             ExportDebugLogger.log(
                 "STEP",
-                "Menyediakan gambar input via Rust/Native (shortEdge=$shortEdge, maxLongEdge=$maxLongEdge, lossless=$preferLosslessImageInput)..."
+                "Menyediakan klip/gambar input (shortEdge=$shortEdge, maxLongEdge=$maxLongEdge, lossless=$preferLosslessImageInput)..."
             )
             val preparedClips = prepareCompressedClipsForExport(
                 clips = state.clips,
                 targetShortEdge = shortEdge,
+                targetFps = effectiveFps,
+                targetVideoBitrateBps = targetBitrate,
                 maxLongEdge = maxLongEdge,
                 aspectRatio = state.aspectRatio,
                 cropScaleMode = state.cropScaleMode,
@@ -459,6 +461,8 @@ class VideoExporter(private val context: Context) {
     private suspend fun prepareCompressedClipsForExport(
         clips: List<VideoClip>,
         targetShortEdge: Int,
+        targetFps: Int,
+        targetVideoBitrateBps: Int,
         maxLongEdge: Int,
         aspectRatio: AspectRatioPreset,
         cropScaleMode: CropScaleMode,
@@ -467,10 +471,27 @@ class VideoExporter(private val context: Context) {
         val cachedByUri = mutableMapOf<String, PreparedExportImage>()
 
         clips.map { clip ->
+            val key = clip.uri.toString()
             if (!clip.isImage) {
-                clip
+                if (MjpegAviTranscoder.isMjpegVideoClip(context, clip.uri, clip.mimeType)) {
+                    val prepared = cachedByUri.getOrPut(key) {
+                        val transcodedUri = MjpegAviTranscoder.transcodeToMp4(
+                            context = context,
+                            sourceUri = clip.uri,
+                            targetShortEdge = targetShortEdge,
+                            targetFps = targetFps,
+                            videoBitrateBps = max(targetVideoBitrateBps * 2, 2_500_000)
+                        )
+                        PreparedExportImage(
+                            uri = transcodedUri ?: clip.uri,
+                            mimeType = if (transcodedUri != null) MimeTypes.VIDEO_MP4 else clip.mimeType
+                        )
+                    }
+                    clip.copy(uri = prepared.uri, mimeType = prepared.mimeType)
+                } else {
+                    clip
+                }
             } else {
-                val key = clip.uri.toString()
                 val prepared = cachedByUri.getOrPut(key) {
                     compressImageToCacheFile(
                         uri = clip.uri,
@@ -645,6 +666,7 @@ class VideoExporter(private val context: Context) {
                 if ((file.name.startsWith("freeze_frame_") && file.name.endsWith(".png")) ||
                     (file.name.startsWith("export_img_") &&
                         (file.name.endsWith(".jpg") || file.name.endsWith(".png"))) ||
+                    (file.name.startsWith("export_mjpeg_") && file.name.endsWith(".mp4")) ||
                     (file.name.startsWith("klipsync_export_") && file.name.endsWith(".mp4"))
                 ) {
                     file.delete()

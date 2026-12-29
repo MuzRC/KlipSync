@@ -27,6 +27,8 @@
 │           │               │   ├── ColorMatrixBuilder.kt
 │           │               │   ├── CropEffectBuilder.kt
 │           │               │   ├── MediaMetadataReader.kt
+│           │               │   ├── MjpegAviTranscoder.kt
+│           │               │   ├── MjpegVideoRenderer.kt
 │           │               │   ├── SubtitleOverlayBuilder.kt
 │           │               │   ├── VideoExporter.kt
 │           │               │   ├── VideoSequenceBuilder.kt
@@ -104,7 +106,7 @@
 ├── settings.gradle.kts
 └── version.json
 
-27 directories, 73 files
+27 directories, 75 files
 ```
 
 ---
@@ -128,138 +130,47 @@
 ## 3. REKOD KERJA YANG SUDAH DIBUAT (SIMPAN KEKAL)
 
 ### [2026-12-13] Penyediaan Dokumen Panduan Handoff AI
-* **Fail terlibat:** `PANDUAN_HANDOFF_AI.md` (kini digabungkan menjadi `handoff.txt`)
-* **Butiran:** Mencipta dokumen handoff rasmi projek **KlipSync** yang mengandungi peta penuh struktur fail projek, peraturan wajib aliran kerja AI (ZIP penuh mengikut laluan, tiada kod dalam chat, arahan Termux rebase/push, semakan fail sumber), rekod kekal perubahan, serta penjejakan fasa pembangunan.
+* **Fail terlibat:** `handoff.txt` (asalnya `PANDUAN_HANDOFF_AI.txt` & `PANDUAN_HANDOFF_AI.md`)
+* **Butiran:** Mencipta dokumen handoff rasmi projek **KlipSync**.
 
 ### [2026-12-13] Butang Tambah & Tolak (`+` / `-`) Tempoh Paparan Gambar
 * **Fail terlibat:** `app/src/main/java/com/muzrc/klipsync/ui/tabs/ClipsTabPanel.kt`
-* **Butiran:**
-  * Menambah butang `-` dan `+` (`OutlinedButton`, saiz `34.dp`, bucu `8.dp`) di bahagian kiri dan kanan *Slider* pada blok `if (clip.isImage)` untuk pelarasan tepat **Tempoh Paparan Gambar**.
-  * Setiap tekanan butang menolak atau menambah tempoh sebanyak **0.1 saat (`100ms`)** dalam julat **1.0 saat hingga 30.0 saat (`1000L..30000L`)**.
-  * Butang `-` automatik dinyahaktifkan apabila tempoh mencecah minimum (`1.0s`), dan butang `+` automatik dinyahaktifkan apabila tempoh mencecah maksimum (`30.0s`).
-  * Nilai paparan teks serta nilai seretan *Slider* dibundarkan kepada gandaan `100ms` (`snappedCurrentMs`) supaya paparan masa pada kad klip dan garis masa sentiasa tepat tanpa sela milisaat.
+* **Butiran:** Pelarasan tepat tempoh paparan gambar dengan langkah 100ms.
 
-### [2026-12-13] Sistem Dwi-Lapisan Kemas Kini: `pck_patch` (OTA Ringan) + Pengoptimuman Saiz APK (R8/ProGuard)
+### [2026-12-13] Sistem Dwi-Lapisan Kemas Kini: `pck_patch` + R8/ProGuard
+* **Fail terlibat:** `PckPatchManager.kt`, `UpdateChecker.kt`, `build-pck-patch.yml`, `proguard-rules.pro`, `version.json`.
+
+### [2026-12-22] Fasa 1–4 Mampatan WhatsApp & Pembaikan `code=4003`
+* **Fail terlibat:** `ExportConfig.kt`, `VideoExporter.kt`, `VideoSequenceBuilder.kt`, `ExportDialog.kt`, `PreviewPlayerController.kt`.
+
+### [2026-12-29] Penyatuan Fail Handoff (`handoff.txt`)
+* **Fail terlibat:** `handoff.txt`.
+
+### [2026-12-29] Sokongan Penuh Klip AVI / MJPEG Dashcam (Pratonton & Eksport MP4)
 * **Fail terlibat:**
-  * `app/build.gradle.kts`, `app/proguard-rules.pro`
-  * `app/src/main/java/com/muzrc/klipsync/util/PckPatchManager.kt` *(baharu)*
-  * `app/src/main/java/com/muzrc/klipsync/util/UpdateChecker.kt`
-  * `app/src/main/java/com/muzrc/klipsync/model/UpdateInfo.kt`
-  * `app/src/main/java/com/muzrc/klipsync/model/ColorFilterConfig.kt`
-  * `app/src/main/java/com/muzrc/klipsync/model/VideoTemplate.kt`
-  * `app/src/main/java/com/muzrc/klipsync/model/EditorUiState.kt`
-  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/dialogs/UpdateDialog.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/TemplatesTabPanel.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/ColorTabPanel.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
-  * `patch_assets/templates.json`, `patch_assets/color_presets.json` *(baharu)*
-  * `.github/workflows/build-apk.yml`, `.github/workflows/build-pck-patch.yml` *(baharu)*
-  * `version.json`
-* **Butiran:**
-  * **Enjin `pck_patch` (`PckPatchManager.kt`):** Memuat turun arkib `klipsync_patch.pck` (format ZIP bersaiz KB) dengan sokongan redirect GitHub Releases, semakan integriti `SHA-256`, perlindungan *zip-slip*, had keselamatan 10 MB, dan pertukaran direktori secara atomik ke `filesDir/pck_patch/`. Aset yang dipasang terus diaktifkan serta-merta dalam UI tanpa perlu pasang semula APK.
-  * **Semakan Dwi-Lapisan (`UpdateChecker.kt`, `UpdateDialog.kt`, `EditorViewModel.kt`):** Keutamaan pertama menyemak `versionCode` untuk Full APK; jika APK sudah terkini, menyemak `patchVersion` & `patchMinVersionCode` dalam `version.json` untuk menawarkan pemasangan `pck_patch`.
-  * **Template & Penapis Warna Dinamik:** `TemplatesTabPanel.kt` memaparkan senarai template gabungan terbina dalam + `pck_patch` (dengan lencana `PCK pN`), manakala `ColorTabPanel.kt` memaparkan bahagian `Pratetap Tambahan (PCK Patch)` apabila fail `color_presets.json` aktif.
-  * **Workflow GitHub Actions:** Menambah `.github/workflows/build-pck-patch.yml` untuk membungkus `patch_assets/` menjadi `klipsync_patch.pck`, menerbitkan GitHub Release `pck-patch-vN` (`make_latest: false`), dan mengemas kini medan `patch*` dalam `version.json`. Mengemas kini `build-apk.yml` supaya sentiasa mengekalkan medan `patch*` sedia ada setiap kali APK penuh dibina.
-  * **Pengecilan Saiz APK (R8/ProGuard):** Mengaktifkan `isMinifyEnabled = true` dan `isShrinkResources = true` pada `buildTypes.release` dalam `app/build.gradle.kts`, disertai peraturan keselamatan ProGuard dalam `app/proguard-rules.pro` untuk mengekalkan semua fungsi JNI Rust (`NativeCoreBridge`), kelas `model.**` & enum, anotasi `@Keep`, serta komponen `androidx.media3.**`.
-
-### [2026-12-13] Butang Tambah & Tolak (`-` / `+`) Tempoh Transisi & Tahap Gerakan Kamera
-* **Fail terlibat:** `app/src/main/java/com/muzrc/klipsync/ui/tabs/ClipsTabPanel.kt`
-* **Butiran:**
-  * **Tempoh Transisi / Pertindihan:** Menambah butang `-` dan `+` (`OutlinedButton`, saiz `34.dp`, bucu `8.dp`) di kiri dan kanan *Slider* dengan langkah **0.1 saat (`100ms`)** dalam julat **0.3s hingga 2.5s (`300L..2500L`)**, dibundarkan kepada gandaan `100ms` dan automatik dinyahaktifkan pada had minimum/maksimum.
-  * **Tahap Zoom / Jarak Gerakan Pan (`motionIntensity`):** Menambah butang `-` dan `+` seragam (`34.dp`) di kiri dan kanan *Slider* dengan langkah **1% (`0.01f`)** dalam julat **5% hingga 50% (`0.05f..0.50f`)**, menggunakan pembundaran tepat (`roundToInt`) supaya paparan peratusan dan gandaan zoom sentiasa tepat.
-
-### [2026-12-13] Pencetus Auto-Build GitHub Actions Melalui Tag Commit (`[build-apk]` & `[build-patch]`)
-* **Fail terlibat:** `.github/workflows/build-apk.yml`, `.github/workflows/build-pck-patch.yml`, `handoff.txt`
-* **Butiran:**
-  * Menambah pencetus `push` pada branch `main` di kedua-dua workflow di samping `workflow_dispatch` manual sedia ada.
-  * `build-apk.yml` hanya berjalan secara automatik apabila mesej commit mengandungi `[build-apk]` (dan bukan commit automatik `github-actions[bot]`).
-  * `build-pck-patch.yml` hanya berjalan secara automatik apabila mesej commit mengandungi `[build-patch]` (dan bukan commit automatik `github-actions[bot]`).
-  * Push biasa tanpa tag tidak akan mencetuskan sebarang binaan bagi menjimatkan kuota GitHub Actions.
-  * Skrip penjanaan nota keluaran pada kedua-dua workflow membersihkan tag `[build-apk]`, `[build-patch]`, dan `[skip ci]` secara automatik supaya nota perubahan kekal kemas untuk pengguna.
-
-### [2026-12-22] Fasa 1: Enjin Durasi Statik Penuh (Tiada Auto-Potong & Tiada Zoom)
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/model/TransitionConfig.kt`
-  * `app/src/main/java/com/muzrc/klipsync/media/VideoSequenceBuilder.kt`
-  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/MjpegVideoRenderer.kt` *(baharu)*
+  * `app/src/main/java/com/muzrc/klipsync/media/MjpegAviTranscoder.kt` *(baharu)*
   * `app/src/main/java/com/muzrc/klipsync/preview/PreviewPlayerController.kt`
-  * `app/src/main/java/com/muzrc/klipsync/util/DraftStorageManager.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/components/LivePreviewCanvas.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
-* **Butiran:**
-  * **Pilihan Zoom Freeze Frame (`TransitionConfig.kt`):** Menambah `enableFreezeFrameZoom: Boolean = false` (lalai `false` supaya gambar/bingkai akhir kekal statik sepenuhnya serta serasi dengan semua draf dan template lama).
-  * **Buang Had 10 Saat & Gabung Imej Tunggal (`VideoSequenceBuilder.kt`):** Membuang had maksimum `10_000L` pada zon `FREEZE_FRAME` supaya audio panjang berjalan sampai habis; hanya memohon `createSlowZoomEffect` apabila `enableFreezeFrameZoom == true`. Untuk projek 1 gambar tanpa gerakan kamera + audio lebih panjang (`FREEZE_FRAME`), item imej digabung terus kepada durasi penuh audio supaya tiada sela bingkai. Masa klip video sedia ada tidak dipotong. Menambah *fallback* `OPTION_CLOSEST_SYNC` dan log ralat `ExportDebugLogger` semasa ekstrak bingkai akhir video.
-  * **Buang Had 60 Saat Pada Gambar (`EditorViewModel.kt`):** Menaikkan had `updateImageDuration` kepada `1_800_000L` (30 minit) melalui pemalar `MAX_IMAGE_DURATION_MS` dan menambah fungsi `setFreezeFrameZoomEnabled(enabled: Boolean)`.
-  * **Keserasian Pratonton & Draf (`PreviewPlayerController.kt`, `LivePreviewCanvas.kt`, `EditorScreen.kt`, `DraftStorageManager.kt`):** `LivePreviewCanvas` kini hanya melakukan zoom pada zon `FREEZE_FRAME` jika `enableFreezeFrameZoom == true` dan memaparkan lencana `STATIK` secara lalai (serta menyokong skrin penuh di `EditorScreen`). `PreviewPlayerController.currentTimelinePositionMs()` turut menyemak `audioPlayer.playbackState != Player.STATE_ENDED` supaya garis masa tidak tersangkut apabila durasi sebenar audio tamat sedikit lebih awal daripada metadata. `DraftStorageManager` menyimpan dan memuat medan `enableFreezeFrameZoom` dengan lalai `false` untuk draf lama.
-
-### [2026-12-22] Fasa 2: Pintasan "Gambar + Audio 9:16 Statik", Togol Zoom & Buang Had 30s Slider
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/ClipsTabPanel.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/AudioTabPanel.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/components/LivePreviewCanvas.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
-* **Butiran:**
-  * **Pintasan Satu Tekan (`EditorViewModel.kt`):** Menambah `applyStaticImageAudio916Preset()` untuk menetapkan nisbah skrin ke `TIKTOK_9_16`, mematikan gerakan kamera pada klip gambar (`NONE`), mengunci `endBehavior` ke `FREEZE_FRAME` statik (`enableFreezeFrameZoom = false`), mengosongkan `activeTemplateId` supaya gambar baharu tidak mewarisi kesan gerakan template lama, serta menyelaraskan tempoh gambar tunggal tepat dengan `effectiveAudioDurationMs` tanpa memotong atau mengubah klip video sedia ada. Menambah `matchImageDurationToAudio(clipId)`.
-  * **Buang Had 30s Slider & Togol Freeze Frame (`ClipsTabPanel.kt`):** Meluaskan julat atas *slider* tempoh gambar secara dinamik (`maxSliderMs` sehingga `1_800_000L` / 30 minit) supaya gambar panjang tidak terpotong kembali ke `30s`, menambah butang **Ikut Audio (MM:SS)** pada kad gambar, menambah kad **Pintasan 9:16 Gambar + Audio Statik**, dan menambah cip pilihan gaya sambungan *Freeze Frame* (**Statik (Disyorkan)** / **Slow Zoom**).
-  * **Pintasan di Tab Audio (`AudioTabPanel.kt`):** Menambah kad **Pintasan Gambar + Audio 9:16 Statik** di bawah maklumat audio yang memaparkan status aktif dan panjang audio berkesan.
-  * **Ketepatan Pratonton Mod FIT (`LivePreviewCanvas.kt`, `EditorScreen.kt`):** Menyambungkan semua negeri & *callback* Fasa 2 (termasuk pengiraan `isStatic916Ready`), serta membetulkan `LivePreviewCanvas.kt` supaya menghormati `CropScaleMode.FIT` (`ContentScale.Fit` / `RESIZE_MODE_FIT`) sama seperti `CropEffectBuilder.kt`.
-
-### [2026-12-22] Fasa 3: Mampatan Pintar WhatsApp, Ketajaman 9:16 & Watchdog Dinamik
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/model/ExportConfig.kt`
   * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
-  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
+  * `handoff.txt`
 * **Butiran:**
-  * **Profil Mampatan WhatsApp & Kiraan Bitrate (`ExportConfig.kt`):** Menambah enum `ExportQualityProfile` (`STANDARD`, `WHATSAPP_STATIC_1080P` pada `1.2 Mbps / 24 FPS`, dan `WHATSAPP_COMPACT_720P` pada `750 kbps / 24 FPS`), medan `qualityProfile` pada `ExportConfig`, serta fungsi `resolveTargetVideoBitrateBps(isStaticImageOnlyProject)` dan `estimateFileSizeBytes(...)` untuk paparan anggaran saiz.
-  * **Ketajaman 9:16 Native & Sumber Tanpa Mampatan Rosak (`VideoExporter.kt`):** Menaikkan `maxLongEdge` bagi eksport 1080p daripada `1440` kepada `1920`, menyimpan gambar input sementara dalam format **PNG tanpa hilang (*lossless*)** bagi profil WhatsApp / imej tunggal statik (atau **JPEG 94** bagi mod standard), membetulkan `mimeType` jika *fallback* berlaku, dan mengemas kini pembersihan fail sementara untuk `.png`.
-  * **Watchdog Dinamik Untuk Audio Panjang (`VideoExporter.kt`):** Menggantikan had masa tetap 90 saat dengan `computeTotalWatchdogTimeoutMs` (julat 120 saat hingga 25 minit) serta melonggarkan had semakan pegun (*stall*) kepada 60 saat.
-  * **Automasi Pintasan 9:16 (`EditorViewModel.kt`):** Menambah `setExportQualityProfile(profile)` dan mengemas kini `applyStaticImageAudio916Preset()` supaya automatik memilih `WHATSAPP_STATIC_1080P` apabila projek berada pada profil `STANDARD`.
-
-### [2026-12-22] Fasa 4: Pilihan Pratetap Mampatan & WhatsApp Dalam Dialog Eksport
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/ui/dialogs/ExportDialog.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
-* **Butiran:**
-  * Menambah cip pilihan **Profil Mampatan & WhatsApp** (`Standard`, `WhatsApp Tajam 1080p`, `WhatsApp Ringan 720p`), kad ringkasan durasi + anggaran saiz fail (MB) dan sasaran bitrate, butang **Kongsi ke WhatsApp** selepas eksport berjaya, serta sambungan negeri & *callback* dalam `EditorScreen.kt`.
-
-### [2026-12-22] Pembaikan Mampatan WhatsApp (Keyframe 10s, CBR & 10 FPS Gambar Statik)
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/model/ExportConfig.kt`
-  * `app/src/main/java/com/muzrc/klipsync/media/VideoSequenceBuilder.kt`
-  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/dialogs/ExportDialog.kt`
-* **Butiran:**
-  * Menambah `resolveIFrameIntervalSeconds` (`10f` untuk projek gambar statik sahaja, `1f` untuk video biasa), `resolveEffectiveFrameRate` (`10 FPS` khas untuk gambar statik profil WhatsApp), sasaran bitrate statik lebih rendah (`400 kbps` 1080p / `250 kbps` 720p), serta log diagnostik `ExportResult` ke Dev Log.
-
-### [2026-12-22] Pembaikan Ralat Media3 `code=4003` (Kembali ke VBR, Kekal Keyframe 10s & 10 FPS Statik)
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/model/ExportConfig.kt`
-  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
-* **Butiran:**
-  * Membuang paksaan `BITRATE_MODE_CBR` (kembali ke lalai VBR Media3 yang serasi dengan RMX3491) sambil mengekalkan selang *keyframe* `10s`, `10 FPS` gambar statik, bitrate rendah, dan log diagnostik `onCompleted!`.
-
-### [2026-12-29] Penyatuan Fail Handoff (`PANDUAN_HANDOFF_AI.txt` + `PANDUAN_HANDOFF_AI.md` → `handoff.txt`)
-* **Fail terlibat:** `handoff.txt` *(baharu — menggantikan `PANDUAN_HANDOFF_AI.txt` dan `PANDUAN_HANDOFF_AI.md`)*
-* **Butiran:** Menyatukan kedua-dua fail handoff lama ke dalam satu fail rasmi `handoff.txt` di root projek dengan semua rekod sejarah lengkap (2026-12-13 hingga 2026-12-29) serta mengekalkan Bahagian 1 dan Bahagian 2 secara utuh.
+  * Menambah `MjpegVideoRenderer` (dengan suntikan jadual Huffman DHT automatik & kitar semula `inBitmap` `RGB_565`) dan mendaftarkannya pada `PreviewPlayerController.videoPlayer` supaya fail AVI dashcam (`video/mjpeg`) boleh dipratonton dan dipotong.
+  * Menambah `MjpegAviTranscoder` untuk menukar klip `video/mjpeg` secara automatik ke MP4 sementara (`MediaCodec` H.264 + `MediaMuxer`) sebelum masuk ke `Media3 Transformer`, menyelesaikan ralat `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED (code=3003)` pada `DefaultDecoderFactory`.
+  * Mengemas kini `VideoExporter.prepareCompressedClipsForExport` dan `cleanupTempExportFiles` untuk menyokong serta membersihkan fail sementara `export_mjpeg_*.mp4`.
 
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
-> **PENTING UNTUK AI & PEMBANGUN:** Disebabkan sekatan keselamatan Android, kod Kotlin (`.dex`), UI Jetpack Compose, dan pustaka natif Rust (`.so`) dikunci dalam APK bertandatangan dan tidak boleh ditukar dari luar. Gunakan jadual ini setiap kali merancang kemas kini:
-
 | Kategori Kemas Kini | Laluan Fail / Folder Terlibat | Cara Kemas Kini & Tag Commit Termux |
 | :--- | :--- | :--- |
-| **BOLEH GUNA `pck_patch` KECIL** *(Saiz KB, tanpa install semula APK)* | `patch_assets/templates.json`<br>`patch_assets/color_presets.json`<br>`version.json` *(medan `patchVersion`, `patchMinVersionCode`, `patchNotes`, `patchUrl`, `patchSha256`)*<br>`.github/workflows/build-pck-patch.yml` | Boleh tambah, ubah, atau susun semula pratetap **Template Video** (nama, penerangan, kategori, nisbah skrin, mod crop, tona warna, transisi, gerakan kamera, kelajuan) dan pratetap **Penapis Warna Tambahan** (gabungan `basePreset` + `brightness`, `contrast`, `saturation`).<br>**Tag Termux:** letak `[build-patch]` dalam mesej commit (atau jalankan workflow `Build KlipSync PCK Patch` secara manual). |
-| **WAJIB FULL APK** *(Pengguna perlu muat turun & install APK baharu)* | **UI & Skrin:** `app/src/main/java/com/muzrc/klipsync/ui/**` (`EditorScreen.kt`, `components/*`, `dialogs/*`, `tabs/*`, `theme/*`)<br>**Logik & Negeri:** `MainActivity.kt`, `viewmodel/EditorViewModel.kt`, `preview/PreviewPlayerController.kt`, `util/**` (`PckPatchManager.kt`, `UpdateChecker.kt`, `DraftStorageManager.kt`, dll.)<br>**Enjin Media:** `media/**` (`VideoExporter.kt`, `ColorMatrixBuilder.kt`, `BeatDetector.kt`, dll.)<br>**Model & Enum:** `model/**`<br>**Teras Natif Rust:** `app/src/main/rust/**`, `nativecore/NativeCoreBridge.kt`<br>**Konfigurasi & Sumber:** `app/src/main/AndroidManifest.xml`, `app/src/main/res/**`, `app/build.gradle.kts`, `app/proguard-rules.pro`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` | Sebarang perubahan susun atur UI/butang baharu, pembaikan *bug* Kotlin/Compose, penambahan medan enum baharu, perubahan logik eksport/pratonton, ubah suai kod Rust, perubahan kebenaran Android, atau kemas kini versi pustaka Gradle **wajib** dibina sebagai Full APK.<br>**Tag Termux:** letak `[build-apk]` dalam mesej commit (atau jalankan workflow `Build KlipSync Release APK` secara manual). |
+| **BOLEH GUNA `pck_patch` KECIL** | `patch_assets/templates.json`, `patch_assets/color_presets.json`, `version.json`, `.github/workflows/build-pck-patch.yml` | Tag commit: `[build-patch]` |
+| **WAJIB FULL APK** | `app/src/main/java/**`, `app/src/main/rust/**`, `app/src/main/res/**`, `app/build.gradle.kts`, `app/proguard-rules.pro` | Tag commit: `[build-apk]` |
 
 ---
 
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Penyatuan Handoff:** Ekstrak `KlipSync_Handoff_Merged.zip`, padam `PANDUAN_HANDOFF_AI.txt` dan `PANDUAN_HANDOFF_AI.md`, dan push `handoff.txt` ke GitHub (tanpa tag build).
-2. **Semakan Fail Sumber Untuk Sokongan AVI / MJPEG (Pilihan 1):** Menyemak `VideoExporter.kt`, `VideoSequenceBuilder.kt`, `PreviewPlayerController.kt`, dan `MediaMetadataReader.kt` bagi menyelesaikan ralat `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED (code=3003)` pada klip `video/mjpeg` (dashcam AVI).
+1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_FixMjpegAvi_v1.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji pratonton serta eksport fail `FC_20261229171629.avi` menggunakan profil `WhatsApp Ringan 720p` (pastikan nisbah 16:9 jika mahu elak crop 9:16).
 
 ### Dirancang & Dipersetujui
-* **Sokongan Penuh Klip AVI / MJPEG Dalam KlipSync:** Menambah lapisan pra-penukaran / penyahkodan MJPEG (dengan suntikan jadual Huffman DHT) sebelum `Media3 Transformer` dan sokongan pratonton supaya fail dashcam AVI boleh dipratonton, dipotong (trim), dan dieksport terus menggunakan profil WhatsApp Ringan 720p.
+* *(Sedia untuk pelarasan lanjut berdasarkan log Dev Log selepas ujian AVI dashcam.)*

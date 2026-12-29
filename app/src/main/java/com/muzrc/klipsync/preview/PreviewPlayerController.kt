@@ -7,8 +7,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.SeekParameters
+import com.muzrc.klipsync.media.MjpegVideoRenderer
 import com.muzrc.klipsync.model.AudioTrackConfig
 import com.muzrc.klipsync.model.CameraMotionEffect
 import com.muzrc.klipsync.model.JoinMode
@@ -32,7 +36,27 @@ data class PreviewClipMotionVisual(
 @OptIn(UnstableApi::class)
 class PreviewPlayerController(context: Context) {
 
-    val videoPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply {
+    private val videoRenderersFactory: RenderersFactory = RenderersFactory {
+        eventHandler,
+        videoRendererEventListener,
+        audioRendererEventListener,
+        textRendererOutput,
+        metadataRendererOutput ->
+        val defaultFactory = DefaultRenderersFactory(context).apply {
+            setEnableDecoderFallback(true)
+        }
+        val base = defaultFactory.createRenderers(
+            eventHandler,
+            videoRendererEventListener,
+            audioRendererEventListener,
+            textRendererOutput,
+            metadataRendererOutput
+        )
+        val mjpeg: Renderer = MjpegVideoRenderer(eventHandler, videoRendererEventListener)
+        arrayOf(mjpeg) + base
+    }
+
+    val videoPlayer: ExoPlayer = ExoPlayer.Builder(context, videoRenderersFactory).build().apply {
         repeatMode = Player.REPEAT_MODE_OFF
         setSeekParameters(SeekParameters.CLOSEST_SYNC)
     }
