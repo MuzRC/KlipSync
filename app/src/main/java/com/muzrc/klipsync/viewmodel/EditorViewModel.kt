@@ -844,6 +844,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setSharpness(value: Float) {
+        updateProjectState(continuousKey = "sharpness", syncPreview = false) { state ->
+            state.copy(colorConfig = state.colorConfig.copy(sharpness = value.coerceIn(0f, 1f)))
+        }
+    }
+
     fun resetColorConfig() {
         updateProjectState(syncPreview = false) { state ->
             state.copy(
@@ -851,7 +857,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     preset = ColorFilterPreset.NONE,
                     brightness = 0f,
                     contrast = 1f,
-                    saturation = 1f
+                    saturation = 1f,
+                    sharpness = 0f
                 )
             )
         }

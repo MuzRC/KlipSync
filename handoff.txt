@@ -29,6 +29,7 @@
 │           │               │   ├── MediaMetadataReader.kt
 │           │               │   ├── MjpegAviTranscoder.kt
 │           │               │   ├── MjpegVideoRenderer.kt
+│           │               │   ├── SharpenEffectBuilder.kt
 │           │               │   ├── SubtitleOverlayBuilder.kt
 │           │               │   ├── VideoExporter.kt
 │           │               │   ├── VideoSequenceBuilder.kt
@@ -106,7 +107,7 @@
 ├── settings.gradle.kts
 └── version.json
 
-27 directories, 75 files
+27 directories, 76 files
 ```
 
 ---
@@ -146,39 +147,32 @@
 ### [2026-12-29] Penyatuan Fail Handoff (`handoff.txt`)
 * **Fail terlibat:** `handoff.txt`.
 
-### [2026-12-29] Sokongan Penuh Klip AVI / MJPEG Dashcam (Pratonton & Eksport MP4)
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/media/MjpegVideoRenderer.kt` *(baharu)*
-  * `app/src/main/java/com/muzrc/klipsync/media/MjpegAviTranscoder.kt` *(baharu)*
-  * `app/src/main/java/com/muzrc/klipsync/preview/PreviewPlayerController.kt`
-  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
-  * `handoff.txt`
-* **Butiran:**
-  * Menambah `MjpegVideoRenderer` dan `MjpegAviTranscoder` untuk sokongan asas AVI / MJPEG dashcam.
-
-### [2026-12-29] Pembaikan AVI MJPEG v2: Media3 Extractor + EGL14 PTS + Audio AAC
-* **Fail terlibat:** `MjpegAviTranscoder.kt`, `MjpegVideoRenderer.kt`, `VideoExporter.kt`, `handoff.txt`
-* **Butiran:**
-  * Menukar `MediaExtractor` sistem kepada Media3 `DefaultExtractorsFactory` + `DefaultDataSource` serta pengekodan H.264 menerusi `EGL14` + `EGLExt.eglPresentationTimeANDROID`, menyelesaikan ralat `code=3003`.
-
-### [2026-12-29] Pembaikan AVI MJPEG v3: Selesai Eksport Sangkut 20%, Pratonton Pegun & Skrin Hitam *(DISAHKAN BERJAYA)*
-* **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/media/MjpegAviTranscoder.kt`
-  * `app/src/main/java/com/muzrc/klipsync/media/MjpegVideoRenderer.kt`
-  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
-  * `app/src/main/java/com/muzrc/klipsync/ui/components/LivePreviewCanvas.kt`
-  * `app/src/main/java/com/muzrc/klipsync/preview/PreviewPlayerController.kt`
-  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
-  * `handoff.txt`
-* **Butiran:**
-  * Menyelesaikan isu sangkut 20% (zero-wait drain + bitrate AAC 24kbps untuk 8kHz mono + kemajuan jujur mengikut bait fail `2%–48%`), pratonton pegun (`TextureView` + `ColorMatrixColorFilter` bersyarat + pembaikan gelung `seekTo`), dan skrin hitam selepas eksport (`stopForExport`/`restoreAfterExport`). Ujian pada fail AVI dashcam disahkan berjaya.
+### [2026-12-29] Sokongan Penuh Klip AVI / MJPEG Dashcam (v1–v3, DISAHKAN BERJAYA)
+* **Fail terlibat:** `MjpegVideoRenderer.kt`, `MjpegAviTranscoder.kt`, `VideoExporter.kt`, `LivePreviewCanvas.kt`, `PreviewPlayerController.kt`, `EditorViewModel.kt`, `handoff.txt`.
+* **Butiran:** Media3 `DefaultExtractorsFactory` + pengekodan H.264 `EGL14` dengan cap masa tepat, audio PCM 8kHz -> AAC 24kbps dengan sandaran video-sahaja, zero-wait drain & kemajuan bait fail `2%–48%`, pratonton `TextureView` lancar, serta pemulihan pratonton selepas eksport (`stopForExport`/`restoreAfterExport`).
 
 ### [2026-12-29] Penambahan Template Terbina Dalam "Ori 16:9 (Asal)"
+* **Fail terlibat:** `app/src/main/java/com/muzrc/klipsync/model/VideoTemplate.kt`, `handoff.txt`.
+* **Butiran:** Menambah template `ori_16_9_clean` (`YOUTUBE_16_9`, `FIT`, warna asal `NONE`, `SEQUENTIAL`, tanpa transisi & gerak kamera).
+
+### [2026-12-29] Peningkatan Ketajaman GPU (Sharpness) & Profil Eksport "Tajam HD (Kualiti Tinggi)"
 * **Fail terlibat:**
-  * `app/src/main/java/com/muzrc/klipsync/model/VideoTemplate.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/SharpenEffectBuilder.kt` *(baharu)*
+  * `app/src/main/java/com/muzrc/klipsync/model/ColorFilterConfig.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/VideoSequenceBuilder.kt`
+  * `app/src/main/java/com/muzrc/klipsync/model/ExportConfig.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/dialogs/ExportDialog.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/VideoExporter.kt`
+  * `app/src/main/java/com/muzrc/klipsync/media/MjpegAviTranscoder.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/tabs/ColorTabPanel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/viewmodel/EditorViewModel.kt`
+  * `app/src/main/java/com/muzrc/klipsync/ui/EditorScreen.kt`
+  * `app/src/main/java/com/muzrc/klipsync/util/DraftStorageManager.kt`
   * `handoff.txt`
 * **Butiran:**
-  * Menambah template terbina dalam `ori_16_9_clean` (**Ori 16:9 (Asal)**) di kedudukan teratas `VideoTemplatePresets.builtInTemplates` (nisbah `YOUTUBE_16_9`, mod `CropScaleMode.FIT`, warna `ColorFilterPreset.NONE` asal, `JoinMode.SEQUENTIAL`, `TransitionType.NONE`, `CameraMotionEffect.NONE`, laju `1.0x Normal`, kategori `VLOG_CLEAN`).
+  * **Penajaman GPU (`SharpenEffectBuilder.kt`):** Menambah kesan `GlEffect` + `BaseGlShaderProgram` GLES20 (5-tap halo-clamped Unsharp Mask) sebelum overlay sarikata/logo supaya video dan rakaman dashcam lebih tajam tanpa merosakkan teks atau mencipta halo berlebihan.
+  * **Kawalan UI & Draf:** Menambah medan `sharpness` (`0%–100%`) pada `ColorFilterConfig`, slider **Ketajaman (Sharpness)** dalam `ColorTabPanel`, kawalan `setSharpness()` dalam `EditorViewModel`, sambungan di `EditorScreen`, dan simpan/muat dalam `DraftStorageManager`.
+  * **Profil "Tajam HD (Kualiti Tinggi)" & Bitrate Perantaraan Dashcam:** Menambah `ExportQualityProfile.SHARP_HD` (`11 Mbps` 1080p / `6.5 Mbps` 720p VBR selamat, input gambar lossless) serta menaikkan bitrate penukaran perantaraan AVI MJPEG kepada `6–14 Mbps` supaya butiran asal dashcam kekal terpelihara sebelum masuk ke `Transformer`.
 
 #### Rujukan Kekal: Fail Yang Boleh Guna `pck_patch` vs Fail Yang Wajib Full APK
 
@@ -192,7 +186,9 @@
 ## 4. FASA DIRANCANG, DIPERSETUJUI & SEDANG DILAKSANAKAN (BOLEH PADAM BILA SELESAI)
 
 ### Sedang Dilaksanakan
-1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_TemplateOri169_v2.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan semak template **Ori 16:9 (Asal)** di tab **Template** (kategori **Semua** dan **Vlog & Santai**).
+1. **Push & Bina Full APK (`[build-apk]`):** Ekstrak `KlipSync_SharpHD_v2.zip`, push ke GitHub melalui Termux dengan tag `[build-apk]`, dan uji:
+   * Laraskan slider **Ketajaman (Sharpness)** di tab **Warna** (cadangan `40%–55%` untuk dashcam).
+   * Pilih profil **`Tajam HD (Kualiti Tinggi)`** dalam dialog Eksport dan semak ketajaman serta saiz video MP4 hasil eksport di Galeri.
 
 ### Dirancang & Dipersetujui
-* *(Tiada tugasan tertunggak buat masa ini.)*
+* *(Sedia untuk penalaan lanjut berdasarkan hasil ujian ketajaman & kualiti video.)*

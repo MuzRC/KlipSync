@@ -95,6 +95,13 @@ class VideoSequenceBuilder(private val context: Context) {
         ColorMatrixBuilder.buildColorEffect(colorConfig)?.let {
             globalPostEffects.add(it)
         }
+        SharpenEffectBuilder.buildSharpenEffect(colorConfig.clampedSharpness)?.let {
+            globalPostEffects.add(it)
+            ExportDebugLogger.log(
+                "VIDEO_SEQ",
+                "Penajaman GPU aktif: ${(colorConfig.clampedSharpness * 100f).toInt()}%"
+            )
+        }
         SubtitleOverlayBuilder.buildSubtitleEffect(subtitles)?.let {
             globalPostEffects.add(it)
         }

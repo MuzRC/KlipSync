@@ -21,7 +21,8 @@ data class PatchColorPreset(
         preset = basePreset,
         brightness = brightness.coerceIn(-0.5f, 0.5f),
         contrast = contrast.coerceIn(0.5f, 1.5f),
-        saturation = saturation.coerceIn(0f, 2f)
+        saturation = saturation.coerceIn(0f, 2f),
+        sharpness = 0.0f
     )
 }
 
@@ -29,7 +30,8 @@ data class ColorFilterConfig(
     val preset: ColorFilterPreset = ColorFilterPreset.NONE,
     val brightness: Float = 0.0f,   // -0.5f ke 0.5f
     val contrast: Float = 1.0f,     // 0.5f ke 1.5f
-    val saturation: Float = 1.0f    // 0.0f ke 2.0f
+    val saturation: Float = 1.0f,   // 0.0f ke 2.0f
+    val sharpness: Float = 0.0f     // 0.0f ke 1.0f (penajaman GPU semasa eksport)
 ) {
     /** Brightness yang di-clamp ke julat yang didokumenkan. */
     val clampedBrightness: Float
@@ -43,6 +45,10 @@ data class ColorFilterConfig(
     val clampedSaturation: Float
         get() = saturation.coerceIn(0f, 2f)
 
+    /** Sharpness yang di-clamp ke julat 0.0f..1.0f. */
+    val clampedSharpness: Float
+        get() = sharpness.coerceIn(0f, 1f)
+
     /**
      * Adakah config ini bersamaan dengan "tiada effect"?
      * Digunakan untuk skip processor jika tiada perubahan visual.
@@ -51,7 +57,8 @@ data class ColorFilterConfig(
         get() = preset == ColorFilterPreset.NONE &&
             brightness in -0.01f..0.01f &&
             contrast in 0.99f..1.01f &&
-            saturation in 0.99f..1.01f
+            saturation in 0.99f..1.01f &&
+            sharpness <= 0.01f
 
     /**
      * Adakah slider saturation berkesan untuk preset ini?
@@ -74,6 +81,7 @@ data class ColorFilterConfig(
             preset = newPreset,
             brightness = 0f,
             contrast = 1f,
-            saturation = 1f
+            saturation = 1f,
+            sharpness = 0f
         )
 }

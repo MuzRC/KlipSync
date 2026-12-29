@@ -45,6 +45,7 @@ fun ColorTabPanel(
     onBrightnessChange: (Float) -> Unit,
     onContrastChange: (Float) -> Unit,
     onSaturationChange: (Float) -> Unit,
+    onSharpnessChange: (Float) -> Unit = {},
     onReset: () -> Unit
 ) {
     val chipColors = FilterChipDefaults.filterChipColors(
@@ -193,6 +194,26 @@ fun ColorTabPanel(
                     valueRange = 0f..2f,
                     colors = sliderColors,
                     modifier = Modifier.height(28.dp)
+                )
+
+                val sharpPct = (colorConfig.clampedSharpness * 100f).toInt()
+                Text(
+                    text = "Ketajaman (Sharpness): $sharpPct%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Slider(
+                    value = colorConfig.clampedSharpness,
+                    onValueChange = onSharpnessChange,
+                    valueRange = 0f..1f,
+                    colors = sliderColors,
+                    modifier = Modifier.height(28.dp)
+                )
+                Text(
+                    text = "Penajaman GPU digunakan semasa eksport untuk menajamkan tepi & butiran video (cadangan dashcam: 35%–60%).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

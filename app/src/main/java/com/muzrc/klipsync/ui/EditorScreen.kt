@@ -323,6 +323,7 @@ fun EditorScreen(viewModel: EditorViewModel) {
                                     onBrightnessChange = { viewModel.setBrightness(it) },
                                     onContrastChange = { viewModel.setContrast(it) },
                                     onSaturationChange = { viewModel.setSaturation(it) },
+                                    onSharpnessChange = { viewModel.setSharpness(it) },
                                     onReset = { viewModel.resetColorConfig() }
                                 )
 

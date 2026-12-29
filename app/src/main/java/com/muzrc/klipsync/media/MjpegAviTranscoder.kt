@@ -328,7 +328,7 @@ object MjpegAviTranscoder {
             val totalFileBytes = input.length
 
             val safeFps = targetFps.coerceIn(10, 30)
-            val safeBitrate = videoBitrateBps.coerceIn(600_000, 8_000_000)
+            val safeBitrate = videoBitrateBps.coerceIn(1_500_000, 14_000_000)
             val defaultFrameStepUs = (1_000_000L / safeFps).coerceAtLeast(16_666L)
 
             var seekMapDurationUs = if (estimatedDurationMs > 0L) estimatedDurationMs * 1000L else C.TIME_UNSET

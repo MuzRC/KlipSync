@@ -156,7 +156,7 @@ fun ExportDialog(
                         }
 
                         Text(
-                            text = "Profil Mampatan & WhatsApp",
+                            text = "Profil Kualiti & Mampatan",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary

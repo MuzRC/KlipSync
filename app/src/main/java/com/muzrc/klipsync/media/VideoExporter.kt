@@ -100,7 +100,7 @@ class VideoExporter(private val context: Context) {
                 "IFrameSec=$iFrameIntervalSec, StaticOnly=$isStaticImageOnlyProject, " +
                 "LosslessImg=$preferLosslessImageInput, TimelineMs=${state.finalTimelineDurationMs}, " +
                 "WatchdogMs=$totalWatchdogTimeoutMs, Ratio=${state.aspectRatio.name}, " +
-                "ScaleMode=${state.cropScaleMode.name}, RustCore=${NativeCoreBridge.isNativeLoaded}"
+                "ScaleMode=${state.cropScaleMode.name}, Sharpness=${(state.colorConfig.clampedSharpness * 100f).toInt()}%, RustCore=${NativeCoreBridge.isNativeLoaded}"
         )
 
         val tempOutputFile = File(
@@ -503,7 +503,7 @@ class VideoExporter(private val context: Context) {
                             sourceUri = clip.uri,
                             targetShortEdge = targetShortEdge,
                             targetFps = targetFps,
-                            videoBitrateBps = max(targetVideoBitrateBps * 2, 2_500_000),
+                            videoBitrateBps = max(targetVideoBitrateBps * 2, 6_000_000).coerceAtMost(14_000_000),
                             estimatedDurationMs = timelineDurationMs,
                             onProgress = onPrepareProgress
                         ) ?: throw IllegalStateException(

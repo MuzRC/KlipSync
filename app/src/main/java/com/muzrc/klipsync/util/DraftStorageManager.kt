@@ -144,6 +144,7 @@ object DraftStorageManager {
                 put("brightness", state.colorConfig.brightness.toDouble())
                 put("contrast", state.colorConfig.contrast.toDouble())
                 put("saturation", state.colorConfig.saturation.toDouble())
+                put("sharpness", state.colorConfig.sharpness.toDouble())
             })
 
             val clipsArr = JSONArray()
@@ -282,7 +283,8 @@ object DraftStorageManager {
                 preset = enumOrDefault(colorJson.optString("preset"), ColorFilterPreset.NONE),
                 brightness = colorJson.optDouble("brightness", 0.0).toFloat().coerceIn(-0.5f, 0.5f),
                 contrast = colorJson.optDouble("contrast", 1.0).toFloat().coerceIn(0.5f, 1.5f),
-                saturation = colorJson.optDouble("saturation", 1.0).toFloat().coerceIn(0f, 2f)
+                saturation = colorJson.optDouble("saturation", 1.0).toFloat().coerceIn(0f, 2f),
+                sharpness = colorJson.optDouble("sharpness", 0.0).toFloat().coerceIn(0f, 1f)
             )
 
             val clips = mutableListOf<VideoClip>()
