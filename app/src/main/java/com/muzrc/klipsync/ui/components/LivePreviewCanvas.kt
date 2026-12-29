@@ -2,7 +2,11 @@ package com.muzrc.klipsync.ui.components
 
 import android.graphics.BitmapFactory
 import android.graphics.ColorMatrixColorFilter
+import android.view.Gravity
+import android.view.TextureView
+import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -43,13 +47,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import com.muzrc.klipsync.media.ColorMatrixBuilder
 import com.muzrc.klipsync.model.AspectRatioPreset
 import com.muzrc.klipsync.model.ColorFilterConfig
+import com.muzrc.klipsync.model.ColorFilterPreset
 import com.muzrc.klipsync.model.CropScaleMode
 import com.muzrc.klipsync.model.SubtitleFontFamily
 import com.muzrc.klipsync.model.SubtitleItem
@@ -60,6 +66,14 @@ import com.muzrc.klipsync.model.WatermarkPosition
 import com.muzrc.klipsync.preview.PreviewClipMotionVisual
 import com.muzrc.klipsync.preview.PreviewTransitionVisual
 import com.muzrc.klipsync.ui.theme.ObsidianVoid
+import kotlin.math.abs
+
+private class TexturePreviewHolder(
+    val textureView: TextureView,
+    val sizeListener: Player.Listener,
+    var lastColorSignature: String = "",
+    var lastResizeMode: Int = -1
+)
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -220,6 +234,15 @@ fun LivePreviewCanvas(
             m[2], m[6], m[10], m[14], m[11] * 255f,
             0f, 0f, 0f, 1f, 0f
         )
+        val isIdentityColor = colorConfig.preset == ColorFilterPreset.NONE &&
+            abs(colorConfig.brightness) < 0.005f &&
+            abs(colorConfig.contrast - 1f) < 0.005f &&
+            abs(colorConfig.saturation - 1f) < 0.005f
+        val colorSignature = if (isIdentityColor) {
+            "IDENTITY"
+        } else {
+            "${colorConfig.preset.name}:${colorConfig.brightness}:${colorConfig.contrast}:${colorConfig.saturation}"
+        }
 
         val borderModifier = if (isFullscreen) {
             Modifier
@@ -262,35 +285,83 @@ fun LivePreviewCanvas(
                         }
                 )
             } else {
+                val targetResizeMode = if (
+                    aspectRatio == AspectRatioPreset.ORIGINAL ||
+                    cropScaleMode == CropScaleMode.FIT ||
+                    cropScaleMode == CropScaleMode.FIT_BLUR
+                ) {
+                    AspectRatioFrameLayout.RESIZE_MODE_FIT
+                } else {
+                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                }
+
                 AndroidView(
                     factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            useController = false
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                            layoutParams = ViewGroup.LayoutParams(
+                        val aspectLayout = AspectRatioFrameLayout(ctx).apply {
+                            layoutParams = FrameLayout.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                Gravity.CENTER
                             )
-                            player = videoPlayer
+                            resizeMode = targetResizeMode
+                        }
+                        val textureView = TextureView(ctx).apply {
+                            layoutParams = FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                Gravity.CENTER
+                            )
+                        }
+                        aspectLayout.addView(textureView)
+
+                        val applyVideoSize: (VideoSize) -> Unit = { vs ->
+                            if (vs.width > 0 && vs.height > 0) {
+                                val ar = (vs.width.toFloat() * vs.pixelWidthHeightRatio) / vs.height.toFloat()
+                                aspectLayout.setAspectRatio(ar)
+                            }
+                        }
+                        applyVideoSize(videoPlayer.videoSize)
+
+                        val sizeListener = object : Player.Listener {
+                            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                                applyVideoSize(videoSize)
+                            }
+                        }
+                        videoPlayer.addListener(sizeListener)
+                        videoPlayer.setVideoTextureView(textureView)
+
+                        aspectLayout.tag = TexturePreviewHolder(
+                            textureView = textureView,
+                            sizeListener = sizeListener,
+                            lastResizeMode = targetResizeMode
+                        )
+                        aspectLayout
+                    },
+                    update = { aspectLayout ->
+                        val holder = aspectLayout.tag as? TexturePreviewHolder ?: return@AndroidView
+                        if (holder.lastResizeMode != targetResizeMode) {
+                            holder.lastResizeMode = targetResizeMode
+                            aspectLayout.resizeMode = targetResizeMode
+                        }
+                        if (holder.lastColorSignature != colorSignature) {
+                            holder.lastColorSignature = colorSignature
+                            if (isIdentityColor) {
+                                holder.textureView.setLayerType(View.LAYER_TYPE_NONE, null)
+                            } else {
+                                val androidColorMatrix = android.graphics.ColorMatrix(matrixValues)
+                                val paint = android.graphics.Paint().apply {
+                                    colorFilter = ColorMatrixColorFilter(androidColorMatrix)
+                                }
+                                holder.textureView.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+                            }
                         }
                     },
-                    update = { view ->
-                        view.player = videoPlayer
-                        view.resizeMode = if (
-                            aspectRatio == AspectRatioPreset.ORIGINAL ||
-                            cropScaleMode == CropScaleMode.FIT ||
-                            cropScaleMode == CropScaleMode.FIT_BLUR
-                        ) {
-                            AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        } else {
-                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    onRelease = { aspectLayout ->
+                        val holder = aspectLayout.tag as? TexturePreviewHolder
+                        if (holder != null) {
+                            videoPlayer.removeListener(holder.sizeListener)
+                            videoPlayer.clearVideoTextureView(holder.textureView)
                         }
-
-                        val androidColorMatrix = android.graphics.ColorMatrix(matrixValues)
-                        val paint = android.graphics.Paint().apply {
-                            colorFilter = ColorMatrixColorFilter(androidColorMatrix)
-                        }
-                        view.videoSurfaceView?.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint)
                     },
                     modifier = Modifier
                         .fillMaxSize()

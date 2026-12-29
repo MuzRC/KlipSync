@@ -1289,8 +1289,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startExport() {
         pausePlayback()
-        playerController.videoPlayer.stop()
-        playerController.audioPlayer.stop()
+        playerController.stopForExport()
 
         exportJob?.cancel()
         val snapshot = _uiState.value
@@ -1299,8 +1298,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(exportState = exportState) }
                 if (exportState is ExportState.Success || exportState is ExportState.Error) {
                     val cur = _uiState.value
-                    syncPreviewWithState(cur)
-                    playerController.seekTo(cur.currentPositionMs)
+                    playerController.restoreAfterExport(
+                        clips = cur.clips,
+                        transitionConfig = cur.transitionConfig,
+                        audio = cur.audioConfig,
+                        positionMs = cur.currentPositionMs
+                    )
                 }
             }
         }
@@ -1310,8 +1313,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         exportJob?.cancel()
         val cur = _uiState.value
         _uiState.update { it.copy(exportState = ExportState.Idle) }
-        syncPreviewWithState(cur)
-        playerController.seekTo(cur.currentPositionMs)
+        playerController.restoreAfterExport(
+            clips = cur.clips,
+            transitionConfig = cur.transitionConfig,
+            audio = cur.audioConfig,
+            positionMs = cur.currentPositionMs
+        )
     }
 
     fun clearExportLogs() {

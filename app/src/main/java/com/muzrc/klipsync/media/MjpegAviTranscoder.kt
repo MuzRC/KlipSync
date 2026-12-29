@@ -17,6 +17,7 @@ import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES20
 import android.opengl.GLUtils
+import android.os.SystemClock
 import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -50,8 +51,10 @@ import kotlin.math.roundToInt
 @OptIn(UnstableApi::class)
 object MjpegAviTranscoder {
 
-    private const val TIMEOUT_US = 10_000L
+    private const val EOS_TIMEOUT_US = 10_000L
+    private const val INPUT_TIMEOUT_US = 5_000L
     private const val MAX_SAMPLE_BYTES = 16 * 1024 * 1024
+    private const val MAX_PENDING_VIDEO_PACKETS_FOR_AUDIO = 45
     private const val EGL_RECORDABLE_ANDROID = 0x3142
 
     private data class ProbeResult(
@@ -322,6 +325,7 @@ object MjpegAviTranscoder {
             }
             extractor = pair.first
             var input = pair.second
+            val totalFileBytes = input.length
 
             val safeFps = targetFps.coerceIn(10, 30)
             val safeBitrate = videoBitrateBps.coerceIn(600_000, 8_000_000)
@@ -349,11 +353,24 @@ object MjpegAviTranscoder {
             var encodedVideoFrames = 0L
             var encodedAudioPackets = 0L
             var lastReportedPct = 2
+            var lastHeartbeatMs = SystemClock.elapsedRealtime()
+            val transcodeStartMs = lastHeartbeatMs
 
             val videoBufInfo = MediaCodec.BufferInfo()
             val audioBufInfo = MediaCodec.BufferInfo()
             var outW = 0
             var outH = 0
+
+            fun disableAudioAndReleaseEncoder(reason: String) {
+                if (audioMode == AudioMode.NONE) return
+                ExportDebugLogger.log("MJPEG_TRANSCODE", "Audio dimatikan ($reason); meneruskan video sahaja.")
+                audioMode = AudioMode.NONE
+                pendingAudioFormat = null
+                pendingAudioPackets.clear()
+                runCatching { audioEncoder?.stop() }
+                runCatching { audioEncoder?.release() }
+                audioEncoder = null
+            }
 
             fun tryStartMuxer(forceVideoOnly: Boolean = false) {
                 if (muxerStarted) return
@@ -369,11 +386,7 @@ object MjpegAviTranscoder {
                     audioMuxTrack = try {
                         mx.addTrack(aFmt)
                     } catch (e: Throwable) {
-                        ExportDebugLogger.log(
-                            "MJPEG_TRANSCODE",
-                            "Trek audio diabaikan oleh MediaMuxer (${e.message}), teruskan video sahaja."
-                        )
-                        audioMode = AudioMode.NONE
+                        disableAudioAndReleaseEncoder("ditolak MediaMuxer: ${e.message}")
                         -1
                     }
                 }
@@ -410,6 +423,15 @@ object MjpegAviTranscoder {
                     pendingVideoPackets.addLast(
                         QueuedPacket(copy, info.presentationTimeUs, info.flags)
                     )
+                    // Elak menunggu format audio tanpa had jika pengekod AAC tidak bertindak balas
+                    if (pendingVideoFormat != null &&
+                        audioMode != AudioMode.NONE &&
+                        pendingAudioFormat == null &&
+                        pendingVideoPackets.size >= MAX_PENDING_VIDEO_PACKETS_FOR_AUDIO
+                    ) {
+                        disableAudioAndReleaseEncoder("format output AAC lewat melebihi had")
+                        tryStartMuxer(forceVideoOnly = true)
+                    }
                 }
             }
 
@@ -442,14 +464,15 @@ object MjpegAviTranscoder {
                 if (endOfStream) {
                     runCatching { enc.signalEndOfInputStream() }
                 }
+                val timeout = if (endOfStream) EOS_TIMEOUT_US else 0L
                 var idleRetries = 0
                 while (true) {
-                    val outIdx = enc.dequeueOutputBuffer(videoBufInfo, TIMEOUT_US)
+                    val outIdx = enc.dequeueOutputBuffer(videoBufInfo, timeout)
                     when {
                         outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> {
                             if (!endOfStream) break
                             idleRetries++
-                            if (idleRetries > 250) break
+                            if (idleRetries > 100) break
                         }
                         outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             pendingVideoFormat = enc.outputFormat
@@ -474,8 +497,8 @@ object MjpegAviTranscoder {
                 val enc = audioEncoder ?: return
                 if (endOfStream) {
                     var queuedEos = false
-                    for (attempt in 0 until 50) {
-                        val inIdx = enc.dequeueInputBuffer(TIMEOUT_US)
+                    for (attempt in 0 until 25) {
+                        val inIdx = enc.dequeueInputBuffer(INPUT_TIMEOUT_US)
                         if (inIdx >= 0) {
                             enc.queueInputBuffer(
                                 inIdx,
@@ -499,14 +522,15 @@ object MjpegAviTranscoder {
                     if (!queuedEos) return
                 }
 
+                val timeout = if (endOfStream) EOS_TIMEOUT_US else 0L
                 var idleRetries = 0
                 while (true) {
-                    val outIdx = enc.dequeueOutputBuffer(audioBufInfo, TIMEOUT_US)
+                    val outIdx = enc.dequeueOutputBuffer(audioBufInfo, timeout)
                     when {
                         outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> {
                             if (!endOfStream) break
                             idleRetries++
-                            if (idleRetries > 150) break
+                            if (idleRetries > 60) break
                         }
                         outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             pendingAudioFormat = enc.outputFormat
@@ -536,7 +560,7 @@ object MjpegAviTranscoder {
                 ExportDebugLogger.log(
                     "MJPEG_TRANSCODE",
                     "Menukar AVI MJPEG ${frameW}x${frameH} -> MP4 H.264 ${outW}x${outH} @ ${safeFps}fps, " +
-                        "bitrate=${safeBitrate}bps, audioMode=$audioMode"
+                        "bitrate=${safeBitrate}bps, audioMode=$audioMode, saizFail=${if (totalFileBytes > 0) "${totalFileBytes / 1024}KB" else "unknown"}"
                 )
 
                 val encFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, outW, outH).apply {
@@ -582,7 +606,11 @@ object MjpegAviTranscoder {
 
                 if (isPcm && supportedPcmDepth && sr in 8000..48000 && ch in 1..2) {
                     try {
-                        val aacBitrate = if (ch == 1) 64_000 else 128_000
+                        val aacBitrate = when {
+                            sr <= 11025 -> if (ch == 1) 24_000 else 48_000
+                            sr <= 22050 -> if (ch == 1) 32_000 else 64_000
+                            else -> if (ch == 1) 64_000 else 128_000
+                        }
                         val aacFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sr, ch).apply {
                             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
                             setInteger(MediaFormat.KEY_BIT_RATE, aacBitrate)
@@ -599,7 +627,7 @@ object MjpegAviTranscoder {
                         audioMode = AudioMode.ENCODE_PCM_TO_AAC
                         ExportDebugLogger.log(
                             "MJPEG_TRANSCODE",
-                            "Trek audio PCM (${if (audioPcm8Bit) "8-bit" else "16-bit"}, $sr Hz, ${ch}ch) dikodkan ke AAC."
+                            "Trek audio PCM (${if (audioPcm8Bit) "8-bit" else "16-bit"}, $sr Hz, ${ch}ch) -> AAC ${aacBitrate / 1000}kbps."
                         )
                     } catch (e: Throwable) {
                         ExportDebugLogger.log(
@@ -695,10 +723,20 @@ object MjpegAviTranscoder {
 
                 val bytesPer16BitFrame = (2 * audioChannelCount).coerceAtLeast(2)
                 var pos = 0
-                while (pos < pcm16Len) {
+                var noInputRetries = 0
+                while (pos < pcm16Len && coroutineCtx.isActive) {
                     drainAudioEncoder(false)
-                    val inIdx = aEnc.dequeueInputBuffer(TIMEOUT_US)
-                    if (inIdx < 0) continue
+                    val inIdx = aEnc.dequeueInputBuffer(INPUT_TIMEOUT_US)
+                    if (inIdx < 0) {
+                        noInputRetries++
+                        if (noInputRetries >= 30) {
+                            disableAudioAndReleaseEncoder("pengekod AAC tidak menerima buffer input")
+                            tryStartMuxer(forceVideoOnly = true)
+                            return
+                        }
+                        continue
+                    }
+                    noInputRetries = 0
                     val inBuf = aEnc.getInputBuffer(inIdx) ?: continue
                     inBuf.clear()
                     val chunkSize = min(inBuf.remaining(), pcm16Len - pos)
@@ -712,6 +750,37 @@ object MjpegAviTranscoder {
                 }
                 drainAudioEncoder(false)
             }
+
+            fun reportProgressAndHeartbeat(currentInputPos: Long, currentPtsUs: Long) {
+                val pct = when {
+                    totalFileBytes > 0L -> {
+                        (2 + ((currentInputPos.coerceAtLeast(0L) * 45L) / totalFileBytes).toInt()).coerceIn(2, 47)
+                    }
+                    seekMapDurationUs > 0L -> {
+                        (2 + ((currentPtsUs.coerceAtLeast(0L) * 45L) / seekMapDurationUs).toInt()).coerceIn(2, 47)
+                    }
+                    else -> {
+                        (lastReportedPct + 1).coerceAtMost(46)
+                    }
+                }
+                if (pct > lastReportedPct) {
+                    lastReportedPct = pct
+                    onProgress?.invoke(pct)
+                }
+
+                val nowMs = SystemClock.elapsedRealtime()
+                if (nowMs - lastHeartbeatMs >= 3_000L) {
+                    lastHeartbeatMs = nowMs
+                    val elapsedSec = (nowMs - transcodeStartMs) / 1000L
+                    ExportDebugLogger.log(
+                        "MJPEG_TRANSCODE",
+                        "Kemajuan ${lastReportedPct}% (${elapsedSec}s): video=$encodedVideoFrames bingkai, " +
+                            "audio=$encodedAudioPackets paket, muxer=$muxerStarted"
+                    )
+                }
+            }
+
+            var sampleActivityCounter = 0L
 
             val videoTrackOutput = object : SampleAccumulatorTrackOutput() {
                 override fun onFormat(format: Format) {
@@ -727,6 +796,7 @@ object MjpegAviTranscoder {
                     timeUs: Long,
                     flags: Int
                 ) {
+                    sampleActivityCounter++
                     if (size < 4) return
                     if (startOffset > 0) {
                         System.arraycopy(buffer, startOffset, buffer, 0, size)
@@ -752,17 +822,8 @@ object MjpegAviTranscoder {
                     drainVideoEncoder(false)
                     encodedVideoFrames++
 
-                    if (onProgress != null && encodedVideoFrames % 12L == 0L) {
-                        val durUs = seekMapDurationUs
-                        val pct = if (durUs > 0L) {
-                            (2 + ((ptsUs * 18L) / durUs).toInt()).coerceIn(2, 20)
-                        } else {
-                            (lastReportedPct + 1).coerceAtMost(19)
-                        }
-                        if (pct > lastReportedPct) {
-                            lastReportedPct = pct
-                            onProgress(pct)
-                        }
+                    if (encodedVideoFrames % 8L == 0L) {
+                        reportProgressAndHeartbeat(input.position, ptsUs)
                     }
                 }
             }
@@ -782,6 +843,7 @@ object MjpegAviTranscoder {
                     timeUs: Long,
                     flags: Int
                 ) {
+                    sampleActivityCounter++
                     if (size <= 0 || audioMode == AudioMode.NONE) return
                     val safePts = if (timeUs != C.TIME_UNSET && timeUs >= 0L) timeUs else lastAudioPtsUs.coerceAtLeast(0L)
                     when (audioMode) {
@@ -859,16 +921,33 @@ object MjpegAviTranscoder {
 
             extractor.init(extractorOutput)
             val positionHolder = PositionHolder()
+            var stagnantReads = 0
 
             while (coroutineCtx.isActive) {
+                val posBefore = input.position
+                val actBefore = sampleActivityCounter
                 val res = try {
                     extractor.read(input, positionHolder)
                 } catch (_: EOFException) {
                     Extractor.RESULT_END_OF_INPUT
                 }
                 when (res) {
-                    Extractor.RESULT_CONTINUE -> Unit
+                    Extractor.RESULT_CONTINUE -> {
+                        if (input.position == posBefore && sampleActivityCounter == actBefore) {
+                            stagnantReads++
+                            if (stagnantReads > 500) {
+                                ExportDebugLogger.log(
+                                    "MJPEG_TRANSCODE",
+                                    "Pembaca AVI berhenti pada kedudukan $posBefore (tiada data baharu)."
+                                )
+                                break
+                            }
+                        } else {
+                            stagnantReads = 0
+                        }
+                    }
                     Extractor.RESULT_SEEK -> {
+                        stagnantReads = 0
                         runCatching { dataSource.close() }
                         val pos = positionHolder.position
                         val spec = DataSpec.Builder().setUri(sourceUri).setPosition(pos).build()
@@ -908,12 +987,13 @@ object MjpegAviTranscoder {
             muxer?.release()
             muxer = null
 
+            val elapsedSec = (SystemClock.elapsedRealtime() - transcodeStartMs) / 1000.0
             ExportDebugLogger.log(
                 "MJPEG_TRANSCODE",
-                "Selesai AVI MJPEG -> MP4 (${outW}x${outH}, $encodedVideoFrames bingkai video, " +
-                    "$encodedAudioPackets paket audio, ${outFile.length() / 1024} KB)"
+                "Selesai AVI MJPEG -> MP4 dalam ${String.format(java.util.Locale.US, "%.1f", elapsedSec)}s " +
+                    "(${outW}x${outH}, $encodedVideoFrames bingkai video, $encodedAudioPackets paket audio, ${outFile.length() / 1024} KB)"
             )
-            onProgress?.invoke(20)
+            onProgress?.invoke(48)
             Uri.fromFile(outFile)
         } catch (t: Throwable) {
             ExportDebugLogger.logError("MJPEG_TRANSCODE", "Gagal menukar AVI MJPEG ke MP4", t)

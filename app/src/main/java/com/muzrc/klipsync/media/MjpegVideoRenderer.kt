@@ -52,6 +52,7 @@ class MjpegVideoRenderer(
     private var allowInBitmapReuse = true
     private var decodeErrorCount = 0
     private var surfaceErrorCount = 0
+    private var totalRenderedFrames = 0L
 
     override fun getName(): String = RENDERER_NAME
 
@@ -106,6 +107,7 @@ class MjpegVideoRenderer(
         lastFrameDrawRealtimeMs = 0L
         decodeErrorCount = 0
         surfaceErrorCount = 0
+        totalRenderedFrames = 0L
     }
 
     override fun onPositionReset(positionUs: Long, joining: Boolean) {
@@ -261,7 +263,15 @@ class MjpegVideoRenderer(
 
         hasValidDecodedFrame = true
         decoderCounters.renderedOutputBufferCount++
+        totalRenderedFrames++
         lastFrameDrawRealtimeMs = SystemClock.elapsedRealtime()
+
+        if (totalRenderedFrames == 1L || totalRenderedFrames == 30L) {
+            ExportDebugLogger.log(
+                "MJPEG_PREVIEW",
+                "Bingkai pratonton dilukis #$totalRenderedFrames (${bitmap.width}x${bitmap.height})"
+            )
+        }
 
         if (!renderedFirstFrame) {
             renderedFirstFrame = true
@@ -377,8 +387,8 @@ class MjpegVideoRenderer(
 
         private const val MAX_ITERATIONS_PER_RENDER = 4
         private const val MAX_EARLY_US = 15_000L
-        private const val MAX_LATE_DROP_US = 120_000L
-        private const val FORCE_RENDER_INTERVAL_MS = 450L
+        private const val MAX_LATE_DROP_US = 200_000L
+        private const val FORCE_RENDER_INTERVAL_MS = 80L
 
         internal fun injectDhtInPlace(buf: ByteArray, rawLength: Int): Int {
             if (rawLength < 4) return 0

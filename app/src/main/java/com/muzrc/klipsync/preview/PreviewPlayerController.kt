@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -20,6 +21,7 @@ import com.muzrc.klipsync.model.TransitionConfig
 import com.muzrc.klipsync.model.TransitionType
 import com.muzrc.klipsync.model.VideoClip
 import com.muzrc.klipsync.model.VideoEndBehavior
+import com.muzrc.klipsync.util.ExportDebugLogger
 import kotlin.math.abs
 
 data class PreviewTransitionVisual(
@@ -59,6 +61,15 @@ class PreviewPlayerController(context: Context) {
     val videoPlayer: ExoPlayer = ExoPlayer.Builder(context, videoRenderersFactory).build().apply {
         repeatMode = Player.REPEAT_MODE_OFF
         setSeekParameters(SeekParameters.CLOSEST_SYNC)
+        addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                ExportDebugLogger.logError(
+                    "PREVIEW_PLAYER",
+                    "Ralat pemain pratonton code=${error.errorCode} (${error.errorCodeName})",
+                    error
+                )
+            }
+        })
     }
 
     val audioPlayer: ExoPlayer = ExoPlayer.Builder(context).build().apply {
@@ -77,6 +88,26 @@ class PreviewPlayerController(context: Context) {
 
     private var standaloneClockBasePositionMs: Long = 0L
     private var standaloneClockStartRealtimeMs: Long = 0L
+
+    fun stopForExport() {
+        pause()
+        videoPlayer.stop()
+        audioPlayer.stop()
+        lastVideoSignature = ""
+        lastAudioSignature = ""
+    }
+
+    fun restoreAfterExport(
+        clips: List<VideoClip>,
+        transitionConfig: TransitionConfig,
+        audio: AudioTrackConfig,
+        positionMs: Long
+    ) {
+        lastVideoSignature = ""
+        lastAudioSignature = ""
+        syncMedia(clips, transitionConfig, audio)
+        seekTo(positionMs)
+    }
 
     fun syncMedia(
         clips: List<VideoClip>,
@@ -100,13 +131,18 @@ class PreviewPlayerController(context: Context) {
             }
         }
 
-        if (videoSignature != lastVideoSignature) {
+        val needsVideoPrepare = clips.any { !it.isImage } &&
+            videoPlayer.playbackState == Player.STATE_IDLE
+        if (videoSignature != lastVideoSignature || needsVideoPrepare) {
             lastVideoSignature = videoSignature
             rebuildVideoPlaylist(clips, transitionConfig)
         }
 
         val audioSignature = "${audio.uri}:${audio.startOffsetMs}:${audio.totalDurationMs}"
-        if (audioSignature != lastAudioSignature) {
+        val needsAudioPrepare = audio.uri != null &&
+            audio.effectiveAudioDurationMs > 0L &&
+            audioPlayer.playbackState == Player.STATE_IDLE
+        if (audioSignature != lastAudioSignature || needsAudioPrepare) {
             lastAudioSignature = audioSignature
             rebuildAudioItem(audio)
         }
@@ -169,17 +205,16 @@ class PreviewPlayerController(context: Context) {
                 indexMap.add(-1)
             } else {
                 indexMap.add(items.size)
-                val clipping = MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(start)
-                    .setEndPositionMs(end)
-                    .build()
-
-                items.add(
-                    MediaItem.Builder()
-                        .setUri(clip.uri)
-                        .setClippingConfiguration(clipping)
+                val isTrimmed = start > 0L || (clip.originalDurationMs > 0L && end < clip.originalDurationMs)
+                val builder = MediaItem.Builder().setUri(clip.uri)
+                if (isTrimmed) {
+                    val clipping = MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(start)
+                        .setEndPositionMs(end)
                         .build()
-                )
+                    builder.setClippingConfiguration(clipping)
+                }
+                items.add(builder.build())
             }
         }
 
@@ -431,6 +466,9 @@ class PreviewPlayerController(context: Context) {
 
         val activeClip = currentActiveClipAt(startPos)
         if (hasAnyVideoMedia() && activeClip != null && !activeClip.isImage) {
+            if (videoPlayer.playbackState == Player.STATE_IDLE && videoPlayer.mediaItemCount > 0) {
+                videoPlayer.prepare()
+            }
             applyCurrentClipSpeed()
             val canPlayVideo = totalVideoDurationMs > 0L && (
                 endBehavior == VideoEndBehavior.LOOP_TO_AUDIO ||
@@ -444,6 +482,9 @@ class PreviewPlayerController(context: Context) {
         }
 
         if (audioConfig.uri != null && startPos < audioConfig.effectiveAudioDurationMs) {
+            if (audioPlayer.playbackState == Player.STATE_IDLE && audioPlayer.mediaItemCount > 0) {
+                audioPlayer.prepare()
+            }
             audioPlayer.play()
         }
     }
@@ -516,13 +557,14 @@ class PreviewPlayerController(context: Context) {
             val isImageSegment = activeClip?.isImage == true
 
             if (isImageSegment) {
-                if (videoPlayer.isPlaying) {
+                if (videoPlayer.playWhenReady) {
                     videoPlayer.pause()
                 }
             } else if (hasAnyVideoMedia()) {
                 applyCurrentClipSpeed()
                 val inVideoRange = pos < totalVideoDurationMs || endBehavior == VideoEndBehavior.LOOP_TO_AUDIO
-                if (inVideoRange && !videoPlayer.isPlaying && videoPlayer.playbackState == Player.STATE_READY) {
+                // Semak playWhenReady (bukan isPlaying) supaya tidak berulang kali memanggil seekTo semasa pemain bersedia
+                if (inVideoRange && !videoPlayer.playWhenReady && videoPlayer.playbackState == Player.STATE_READY) {
                     seekVideoOnly(pos)
                     videoPlayer.play()
                 }
@@ -541,7 +583,7 @@ class PreviewPlayerController(context: Context) {
                         if (abs(expectedVideoPos - actualVideoPos) > 400L) {
                             lastDriftCorrectionRealtimeMs = nowMs
                             seekVideoOnly(pos)
-                            if (!videoPlayer.isPlaying) {
+                            if (!videoPlayer.playWhenReady) {
                                 videoPlayer.play()
                             }
                         }
@@ -552,13 +594,13 @@ class PreviewPlayerController(context: Context) {
             if (endBehavior == VideoEndBehavior.FREEZE_FRAME &&
                 totalVideoDurationMs > 0L &&
                 pos >= totalVideoDurationMs &&
-                videoPlayer.isPlaying
+                videoPlayer.playWhenReady
             ) {
                 videoPlayer.pause()
             }
             if (hasAudio &&
                 pos >= audioConfig.effectiveAudioDurationMs &&
-                audioPlayer.isPlaying
+                audioPlayer.playWhenReady
             ) {
                 audioPlayer.pause()
             }
@@ -590,6 +632,16 @@ class PreviewPlayerController(context: Context) {
             if (audioPos < audioConfig.effectiveAudioDurationMs - 50L) {
                 return audioPos
             }
+        }
+
+        // Jika tiada muzik luar dan video sedang bermain secara aktif, ikut posisi sebenar videoPlayer
+        if (hasAnyVideoMedia() && videoPlayer.isPlaying) {
+            val vidPos = getRawVideoPositionMs()
+            standaloneClockBasePositionMs = vidPos
+            if (standaloneClockStartRealtimeMs > 0L) {
+                standaloneClockStartRealtimeMs = SystemClock.elapsedRealtime()
+            }
+            return vidPos
         }
 
         if (standaloneClockStartRealtimeMs > 0L) {

@@ -36,6 +36,7 @@ import com.muzrc.klipsync.util.GallerySaver
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -125,7 +126,7 @@ class VideoExporter(private val context: Context) {
                 cropScaleMode = state.cropScaleMode,
                 preferLosslessPng = preferLosslessImageInput,
                 onPrepareProgress = { pct ->
-                    val clamped = pct.coerceIn(2, 20)
+                    val clamped = pct.coerceIn(2, 48)
                     if (clamped > preparedStartPct) {
                         preparedStartPct = clamped
                     }
@@ -195,7 +196,7 @@ class VideoExporter(private val context: Context) {
                 "TRANSFORMER",
                 "Memulakan Transformer.start() (bitrate=${targetBitrate}bps, timeout=${totalWatchdogTimeoutMs / 1000L}s)..."
             )
-            val encodeBasePct = preparedStartPct.coerceIn(4, 20)
+            val encodeBasePct = preparedStartPct.coerceIn(4, 48)
             val exportSuccess = withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine<Result<Unit>> { continuation ->
                     var transformerRef: Transformer? = null
@@ -276,8 +277,8 @@ class VideoExporter(private val context: Context) {
                                 if (curSize > lastFileSizeBytes) {
                                     lastFileSizeBytes = curSize
                                     lastProgressChangeRealtimeMs = now
-                                    if (currentPercent < (encodeBasePct + 10).coerceAtMost(28)) {
-                                        currentPercent = (currentPercent + 1).coerceAtMost(28)
+                                    if (currentPercent < (encodeBasePct + 10).coerceAtMost(58)) {
+                                        currentPercent = (currentPercent + 1).coerceAtMost(58)
                                     }
                                 }
 
@@ -434,6 +435,9 @@ class VideoExporter(private val context: Context) {
                     )
                 }
             }
+        } catch (ce: CancellationException) {
+            ExportDebugLogger.log("EXPORT", "Eksport dibatalkan.")
+            throw ce
         } catch (oom: OutOfMemoryError) {
             ExportDebugLogger.logError("OOM", "OutOfMemoryError semasa eksport", oom)
             send(
